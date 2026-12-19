@@ -1,0 +1,154 @@
+<Page
+    x:Class="AndroidUtility.App.Views.MirroringPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <ScrollViewer Padding="24,20">
+        <StackPanel MaxWidth="1100" Spacing="16">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Spacing="2">
+                    <TextBlock Text="Screen Mirroring (scrcpy)" Style="{ThemeResource TitleTextBlockStyle}" />
+                    <TextBlock Text="Mirror and control the currently selected Android device using your locally configured scrcpy installation."
+                               Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Button Content="Mirror Device" Style="{ThemeResource AccentButtonStyle}" Command="{Binding StartMirroringCommand}" />
+                    <Button Content="Stop Session" Command="{Binding StopMirroringCommand}" />
+                </StackPanel>
+            </Grid>
+
+            <!-- Installation Status -->
+            <Border Style="{StaticResource FluentCardStyle}">
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="4">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="scrcpy Status:" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{Binding InstallationStatus.VersionText}" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                       Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                       Visibility="{Binding IsScrcpyInstalled, Converter={StaticResource BoolToVis}}" />
+                            <TextBlock Text="Not Configured" Style="{ThemeResource BodyStrongTextBlockStyle}"
+                                       Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                                       Visibility="{Binding IsScrcpyInstalled, Converter={StaticResource InvBoolToVis}}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding InstallationStatus.ExecutablePath}" FontFamily="Consolas" FontSize="12"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                   Visibility="{Binding IsScrcpyInstalled, Converter={StaticResource BoolToVis}}" />
+                        <TextBlock Text="{Binding InstallationStatus.ErrorMessage}" FontSize="12.5"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                                   Visibility="{Binding IsScrcpyInstalled, Converter={StaticResource InvBoolToVis}}" />
+                    </StackPanel>
+                    <Button Grid.Column="1" Content="Configure scrcpy in Settings" VerticalAlignment="Center"
+                            Command="{Binding OpenScrcpySettingsCommand}" />
+                </Grid>
+            </Border>
+
+            <!-- Session Status -->
+            <Border Style="{StaticResource FluentCardStyle}" Padding="14,10">
+                <Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <TextBlock Text="Session State:" Style="{StaticResource FieldLabelTextStyle}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding SessionStatusText}" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <TextBlock Text="•" Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                   Visibility="{Binding ActiveMirrorTarget, Converter={StaticResource NullToVis}}" />
+                        <TextBlock Text="{Binding ActiveMirrorTarget}" FontFamily="Consolas" FontSize="12"
+                                   Visibility="{Binding ActiveMirrorTarget, Converter={StaticResource NullToVis}}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock Text="Uses configured ADB via ADB environment variable" HorizontalAlignment="Right"
+                               Style="{ThemeResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorTertiaryBrush}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Options Grid -->
+            <Grid ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource FluentCardStyle}">
+                    <StackPanel Spacing="12">
+                        <TextBlock Text="Video, Audio &amp; Recording" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBox Header="Window Title" PlaceholderText="Default uses device model &amp; serial"
+                                 Text="{Binding WindowTitle, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                        <Grid ColumnSpacing="10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <ComboBox Grid.Column="0" Header="Max Resolution" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding ResolutionPresets}" SelectedItem="{Binding SelectedResolutionPreset, Mode=TwoWay}" />
+                            <ComboBox Grid.Column="1" Header="Max FPS" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding FpsPresets}" SelectedItem="{Binding SelectedFpsPreset, Mode=TwoWay}" />
+                            <ComboBox Grid.Column="2" Header="Orientation (°)" HorizontalAlignment="Stretch"
+                                      ItemsSource="{Binding OrientationPresets}" SelectedItem="{Binding SelectedOrientation, Mode=TwoWay}" />
+                        </Grid>
+
+                        <ToggleSwitch Header="Forward device audio (scrcpy 2.0+ / Android 11+)" IsOn="{Binding EnableAudio, Mode=TwoWay}" />
+
+                        <Grid ColumnSpacing="8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Header="Recording Destination (.mp4 / .mkv)"
+                                     PlaceholderText="Leave empty to mirror without recording"
+                                     Text="{Binding RecordingPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <Button Grid.Column="1" Content="Browse..." VerticalAlignment="Bottom" Command="{Binding BrowseRecordingPathCommand}" />
+                            <Button Grid.Column="2" Content="Clear" VerticalAlignment="Bottom" Command="{Binding ClearRecordingPathCommand}" />
+                        </Grid>
+                        <CheckBox Content="Record without displaying window (--no-window)" IsChecked="{Binding NoWindowWhenRecording, Mode=TwoWay}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="1" Style="{StaticResource FluentCardStyle}">
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Display &amp; Control Behavior" Style="{ThemeResource BodyStrongTextBlockStyle}" Margin="0,0,0,4" />
+                        <CheckBox Content="Keep device awake (--stay-awake)" IsChecked="{Binding StayAwake, Mode=TwoWay}" />
+                        <CheckBox Content="Turn physical device screen off (--turn-screen-off)" IsChecked="{Binding TurnScreenOff, Mode=TwoWay}" />
+                        <CheckBox Content="Always on top (--always-on-top)" IsChecked="{Binding AlwaysOnTop, Mode=TwoWay}" />
+                        <CheckBox Content="Fullscreen (--fullscreen)" IsChecked="{Binding Fullscreen, Mode=TwoWay}" />
+                        <CheckBox Content="Borderless window (--window-borderless)" IsChecked="{Binding Borderless, Mode=TwoWay}" />
+                        <CheckBox Content="Read-only / disable input control (--no-control)" IsChecked="{Binding ReadOnly, Mode=TwoWay}" />
+                        <TextBox Header="Display ID (optional)" PlaceholderText="Leave blank for primary display"
+                                 Text="{Binding DisplayId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Margin="0,6,0,0" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- Command Preview & Warnings -->
+            <Border Style="{StaticResource FluentCardStyle}">
+                <StackPanel Spacing="10">
+                    <TextBlock Text="Command Preview" Style="{StaticResource FieldLabelTextStyle}" />
+                    <TextBox Text="{Binding CommandPreview}" IsReadOnly="True" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" />
+                    <InfoBar IsOpen="{Binding HasCompatibilityWarnings}" IsClosable="False" Severity="Warning"
+                             Title="Version Compatibility Notes" Message="{Binding CompatibilityWarningsText}" />
+                </StackPanel>
+            </Border>
+
+            <!-- Live Process Output -->
+            <Border Style="{StaticResource FluentCardStyle}">
+                <StackPanel Spacing="8">
+                    <Grid>
+                        <TextBlock Text="scrcpy Output" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                            <Button Content="Copy" Command="{Binding CopyOutputCommand}" />
+                            <Button Content="Clear" Command="{Binding ClearOutputCommand}" />
+                        </StackPanel>
+                    </Grid>
+                    <ListView ItemsSource="{Binding OutputLines}" Height="180" SelectionMode="None" FontFamily="Consolas" FontSize="12" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</Page>

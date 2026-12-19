@@ -1,0 +1,113 @@
+<Page
+    x:Class="AndroidUtility.App.Views.AdbConsolePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid Padding="24,18" RowSpacing="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+                <TextBlock Text="ADB Console" Style="{ThemeResource TitleTextBlockStyle}" />
+                <TextBlock Text="{Binding ActiveDeviceLabel}" Style="{ThemeResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </StackPanel>
+            <CommandBar Grid.Column="1" DefaultLabelPosition="Right" Background="Transparent" VerticalAlignment="Center">
+                <AppBarButton Icon="Cancel" Label="Cancel" Command="{Binding CancelCommand}" />
+                <AppBarButton Icon="Copy" Label="Copy" Command="{Binding CopyAllOutputCommand}" />
+                <AppBarButton Icon="Save" Label="Save" Command="{Binding SaveOutputCommand}" />
+                <AppBarButton Icon="Clear" Label="Clear" Command="{Binding ClearOutputCommand}" />
+            </CommandBar>
+        </Grid>
+
+        <!-- Quick Commands -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="6">
+            <TextBlock Text="Quick:" Style="{StaticResource FieldLabelTextStyle}" VerticalAlignment="Center" Margin="0,0,4,0" />
+            <ItemsControl ItemsSource="{Binding QuickCommands}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Content="{Binding}" FontFamily="Consolas" FontSize="12" Padding="8,4"
+                                Click="OnQuickCommandClick" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+
+        <!-- Terminal Output -->
+        <Border Grid.Row="2" Style="{StaticResource FluentCardStyle}" Padding="6">
+            <ListView x:Name="ConsoleListView"
+                      ItemsSource="{Binding OutputEntries}"
+                      SelectionMode="None"
+                      FontFamily="Consolas"
+                      FontSize="12.5">
+                <ListView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsStackPanel />
+                    </ItemsPanelTemplate>
+                </ListView.ItemsPanel>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="MinHeight" Value="22" />
+                        <Setter Property="Padding" Value="6,2" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Text}"
+                                   Foreground="{Binding Kind, Converter={StaticResource ConsoleKindToBrush}}"
+                                   TextWrapping="Wrap"
+                                   IsTextSelectionEnabled="True" />
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Border>
+
+        <!-- Live Scope Preview -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8">
+            <Border Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="8,2">
+                <TextBlock Text="{Binding ScopeIndicatorText}" FontSize="11" FontWeight="SemiBold"
+                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </Border>
+            <TextBlock Text="{Binding ScopeExplanation}" FontFamily="Consolas" FontSize="12"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+        </StackPanel>
+
+        <!-- Command Input -->
+        <Grid Grid.Row="4" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Border Grid.Column="0" Background="{ThemeResource SubtleFillColorSecondaryBrush}" CornerRadius="4" Padding="10,6" VerticalAlignment="Center">
+                <TextBlock Text="adb" FontFamily="Consolas" FontWeight="SemiBold" Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            </Border>
+            <TextBox x:Name="CommandTextBox"
+                     Grid.Column="1"
+                     FontFamily="Consolas"
+                     PlaceholderText="Enter ADB command (Up/Down for history; spaces and quotes supported)..."
+                     Text="{Binding CommandInput, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                     KeyDown="OnCommandInputKeyDown" />
+            <Button Grid.Column="2" Content="Paste" Command="{Binding PasteInputCommand}" />
+            <Button Grid.Column="3" Content="Run" Style="{ThemeResource AccentButtonStyle}" Command="{Binding ExecuteCommand}" MinWidth="80" />
+        </Grid>
+    </Grid>
+</Page>

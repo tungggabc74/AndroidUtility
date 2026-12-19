@@ -1,0 +1,60 @@
+# Build results
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# Visual Studio & Rider
+.vs/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+*.rsuser
+
+# Android Bridge build artifacts & local debug keystore
+android-bridge/build/
+android-bridge/.gradle/
+android-bridge/app/build/
+android-bridge/local.properties
+*.jks
+*.keystore
+
+# Test results
+TestResults/
+[Tt]est[Rr]esult*/
+*.trx
+*.coverage
+*.coveragexml
+
+# Release / packaging outputs
+artifacts/
+dist/
+out/
+*.zip
+*.exe
+!tools/**
+
+# User-supplied external tools (never commit ADB or scrcpy binaries)
+scrcpy/
+platform-tools/
+Data/
+portable.mode
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store

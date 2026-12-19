@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.androidutility.bridge"
+    android:versionCode="1"
+    android:versionName="1.0.0">
+
+    <uses-sdk
+        android:minSdkVersion="24"
+        android:targetSdkVersion="35" />
+
+    <!-- Required on Android 11+ (API 30+) to enumerate installed packages via PackageManager.
+         No network or personal data permissions are requested. -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application
+        android:label="Android Utility Bridge"
+        android:allowBackup="false"
+        android:supportsRtl="true">
+
+        <activity
+            android:name=".BridgeInfoActivity"
+            android:exported="true"
+            android:label="Android Utility Bridge" />
+
+        <!-- Exported for ADB shell `content read` access; runtime UID guard restricts access
+             strictly to SHELL_UID (2000), ROOT_UID (0), and self. -->
+        <provider
+            android:name=".MetadataProvider"
+            android:authorities="com.androidutility.bridge.provider"
+            android:exported="true" />
+    </application>
+</manifest>

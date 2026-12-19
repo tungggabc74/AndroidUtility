@@ -1,0 +1,23 @@
+* text=auto
+
+# Source & project files
+*.cs text diff=csharp
+*.xaml text
+*.csproj text
+*.sln text eol=crlf
+*.iss text eol=crlf
+*.ps1 text eol=crlf
+*.md text
+*.json text
+*.xml text
+*.config text
+*.manifest text
+
+# Binary files
+*.ico binary
+*.png binary
+*.jpg binary
+*.bmp binary
+*.zip binary
+*.exe binary
+*.dll binary
