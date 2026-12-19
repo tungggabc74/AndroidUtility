@@ -16,5 +16,5 @@ Android Utility uses **Inno Setup 6** to compile a versioned Windows Setup Wizar
 2. Run:
 
 ```powershell
-.\packaging\inno-setup\build-installer.ps1 -Version 2.0.0
+.\packaging\inno-setup\build-installer.ps1 -Version 1.0.0
 ```

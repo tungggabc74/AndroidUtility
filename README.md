@@ -81,7 +81,7 @@ AndroidUtility/
 .\android-bridge\build-apk.ps1
 
 # Build full release (Bridge APK + Tests + Self-Contained Portable ZIP + Inno Setup if installed)
-.\scripts\release.ps1 -Version 2.0.0
+.\scripts\release.ps1 -Version 1.0.0
 ```
 
 ### Run Compiled Application
@@ -102,8 +102,8 @@ AndroidUtility/
 
 ## Distribution Releases
 
-- **Self-Contained Portable ZIP:** `.\packaging\portable\build-portable.ps1 -Version 2.0.0` → `artifacts\releases\AndroidUtility-2.0.0-win-x64-portable.zip`
-- **Inno Setup Windows Installer:** `.\packaging\inno-setup\build-installer.ps1 -Version 2.0.0` → `artifacts\releases\AndroidUtility-2.0.0-win-x64-setup.exe` (preserves `%LOCALAPPDATA%\AndroidUtility` settings and metadata caches across upgrades and by default on uninstall).
+- **Self-Contained Portable ZIP:** `.\packaging\portable\build-portable.ps1 -Version 1.0.0` → `artifacts\releases\AndroidUtility-1.0.0-win-x64-portable.zip`
+- **Inno Setup Windows Installer:** `.\packaging\inno-setup\build-installer.ps1 -Version 1.0.0` → `artifacts\releases\AndroidUtility-1.0.0-win-x64-setup.exe` (preserves `%LOCALAPPDATA%\AndroidUtility` settings and metadata caches across upgrades and by default on uninstall).
 
 ---
 

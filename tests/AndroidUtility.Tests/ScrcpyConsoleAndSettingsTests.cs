@@ -245,6 +245,14 @@ namespace AndroidUtility.Tests
                 File.WriteAllText(svc.SettingsFilePath, "{corrupt json!!!");
                 var recovered = svc.Load();
                 Assert.AreEqual(10000, recovered.LogcatMaxEntries);
+
+                // Clean portable bin/ subfolder layout resolves Data/ next to portable.mode in parent folder
+                var binDir = Path.Combine(tempDir, "bin");
+                Directory.CreateDirectory(binDir);
+                File.WriteAllText(Path.Combine(tempDir, AppConstants.PortableMarkerFileName), "portable");
+                var detected = SettingsService.DetectDataDirectory(binDir, out var isPortableDetected);
+                Assert.IsTrue(isPortableDetected);
+                Assert.AreEqual(Path.Combine(tempDir, "Data"), detected);
             }
             finally
             {

@@ -3,7 +3,7 @@ namespace AndroidUtility.Core.Models
     public static class AppConstants
     {
         public const string ApplicationName = "Android Utility";
-        public const string ApplicationVersion = "2.0.0";
+        public const string ApplicationVersion = "1.0.0";
         public const string Unavailable = "Unavailable";
         public const string PortableMarkerFileName = "portable.mode";
 

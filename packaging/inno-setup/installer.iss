@@ -2,7 +2,7 @@
 ; Packages the self-contained .NET 10 + WinUI 3 (Windows App SDK) x64 application
 
 #ifndef MyAppVersion
-  #define MyAppVersion "2.0.0"
+  #define MyAppVersion "1.0.0"
 #endif
 
 #ifndef RuntimeId

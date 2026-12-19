@@ -26,7 +26,7 @@ namespace AndroidUtility.Core.Services
         public bool IsPortableMode { get; }
 
         public SettingsService()
-            : this(DetectDataDirectory(out var isPortable), isPortable)
+            : this(DetectDataDirectory(AppContext.BaseDirectory, out var isPortable), isPortable)
         {
         }
 
@@ -44,18 +44,32 @@ namespace AndroidUtility.Core.Services
             CacheDirectory = Path.Combine(DataDirectory, "cache");
         }
 
-        private static string DetectDataDirectory(out bool isPortable)
+        public static string DetectDataDirectory(string baseDir, out bool isPortable)
         {
             try
             {
-                var baseDir = AppContext.BaseDirectory;
-                if (!string.IsNullOrEmpty(baseDir))
+                if (!string.IsNullOrWhiteSpace(baseDir))
                 {
-                    var markerPath = Path.Combine(baseDir, AppConstants.PortableMarkerFileName);
-                    if (File.Exists(markerPath))
+                    var normalizedBase = Path.GetFullPath(baseDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+
+                    // 1. Classic layout: portable.mode alongside executable
+                    var localMarker = Path.Combine(normalizedBase, AppConstants.PortableMarkerFileName);
+                    if (File.Exists(localMarker))
                     {
                         isPortable = true;
-                        return Path.Combine(baseDir, "Data");
+                        return Path.Combine(normalizedBase, "Data");
+                    }
+
+                    // 2. Clean portable layout: launcher at root (with portable.mode & Data\) and app payload inside .\bin\
+                    var parentDir = Path.GetDirectoryName(normalizedBase);
+                    if (!string.IsNullOrEmpty(parentDir))
+                    {
+                        var parentMarker = Path.Combine(parentDir, AppConstants.PortableMarkerFileName);
+                        if (File.Exists(parentMarker))
+                        {
+                            isPortable = true;
+                            return Path.Combine(parentDir, "Data");
+                        }
                     }
                 }
             }

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$Version = "2.0.0",
+    [string]$Version = "1.0.0",
     [string]$RuntimeIdentifier = "win-x64",
     [switch]$SkipInstaller,
     [switch]$SkipBridgeBuild
@@ -28,7 +28,7 @@ Write-Host "`n=== 3. Publishing Self-Contained Portable ZIP ($RuntimeIdentifier)
 
 if (-not $SkipInstaller) {
     Write-Host "`n=== 4. Building Inno Setup Installer ===" -ForegroundColor Cyan
-    $stagedPublish = Join-Path $repoRoot "artifacts\staging\portable-$RuntimeIdentifier\publish"
+    $stagedPublish = Join-Path $repoRoot "artifacts\staging\portable-$RuntimeIdentifier\package\AndroidUtility\bin"
     & (Join-Path $repoRoot "packaging\inno-setup\build-installer.ps1") -Configuration Release -Version $Version -RuntimeIdentifier $RuntimeIdentifier -PublishDir $stagedPublish
     if ($LASTEXITCODE -eq 2) {
         Write-Warning "Portable ZIP succeeded, but Inno Setup (ISCC.exe) is not installed so the setup .exe was skipped."
