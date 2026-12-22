@@ -83,6 +83,7 @@ namespace AndroidUtility.App.ViewModels
     public sealed class ApplicationsViewModel : ViewModelBase
     {
         private readonly IAppManagementService _appService;
+        private readonly IAppBackupService _backupService;
         private readonly IAndroidBridgeService _bridgeService;
         private readonly DeviceSessionManager _sessionManager;
         private readonly IDialogService _dialogService;
@@ -91,6 +92,7 @@ namespace AndroidUtility.App.ViewModels
         private readonly Func<string> _getCustomBridgeApkPath;
 
         private readonly List<ApplicationItemViewModel> _allItems = new List<ApplicationItemViewModel>();
+        private readonly List<ApplicationItemViewModel> _multiSelectedItems = new List<ApplicationItemViewModel>();
         private CancellationTokenSource _detailCts;
         private CancellationTokenSource _iconBatchCts;
 
@@ -103,6 +105,8 @@ namespace AndroidUtility.App.ViewModels
         private bool _isLoading;
         private bool _isBusyOperation;
         private bool _isLoadingDetails;
+        private bool _isMultiSelectMode;
+        private int _deviceBackupCount;
         private string _operationMessage = string.Empty;
         private bool _operationFailed;
         private bool _allowDowngrade;
@@ -145,7 +149,7 @@ namespace AndroidUtility.App.ViewModels
 
         public bool ShowBridgeBanner
         {
-            get { return IsDeviceOnline && BridgeStatus != null && !BridgeStatus.IsReady; }
+            get { return IsDeviceOnline && !IsLoading && BridgeStatus != null && !BridgeStatus.IsReady; }
         }
 
         public bool CanInstallBridgeFromBanner
@@ -175,6 +179,8 @@ namespace AndroidUtility.App.ViewModels
                 if (SetProperty(ref _selectedApplication, value))
                 {
                     OnPropertyChanged(nameof(HasSelectedApplication));
+                    OnPropertyChanged(nameof(ToggleEnableDisableLabel));
+                    OnPropertyChanged(nameof(UninstallButtonLabel));
                     RaiseCommands();
                     _ = LoadSelectedAppDetailsAsync(value);
                 }
@@ -182,6 +188,72 @@ namespace AndroidUtility.App.ViewModels
         }
 
         public bool HasSelectedApplication { get { return SelectedApplication != null; } }
+
+        public string ToggleEnableDisableLabel
+        {
+            get { return SelectedApplication != null && !SelectedApplication.IsEnabled ? "Enable" : "Disable"; }
+        }
+
+        public string UninstallButtonLabel
+        {
+            get { return SelectedApplication != null && SelectedApplication.IsSystemApp ? "Force Uninstall" : "Uninstall"; }
+        }
+
+        public bool IsMultiSelectMode
+        {
+            get { return _isMultiSelectMode; }
+            set
+            {
+                if (SetProperty(ref _isMultiSelectMode, value))
+                {
+                    if (!value)
+                    {
+                        _multiSelectedItems.Clear();
+                    }
+                    OnPropertyChanged(nameof(MultiSelectedCount));
+                    OnPropertyChanged(nameof(MultiSelectionSummary));
+                    OnPropertyChanged(nameof(HasMultiSelection));
+                    RaiseCommands();
+                }
+            }
+        }
+
+        public int MultiSelectedCount { get { return _multiSelectedItems.Count; } }
+        public bool HasMultiSelection { get { return _multiSelectedItems.Count > 0; } }
+        public string MultiSelectionSummary { get { return _multiSelectedItems.Count + " app(s) selected"; } }
+
+        public int DeviceBackupCount
+        {
+            get { return _deviceBackupCount; }
+            private set
+            {
+                if (SetProperty(ref _deviceBackupCount, value))
+                {
+                    OnPropertyChanged(nameof(BackupsButtonLabel));
+                }
+            }
+        }
+
+        public string BackupsButtonLabel
+        {
+            get { return DeviceBackupCount > 0 ? "Backups (" + DeviceBackupCount + ")" : "Backups & Restore"; }
+        }
+
+        public void SetMultiSelectedApplications(IEnumerable<ApplicationItemViewModel> items)
+        {
+            _multiSelectedItems.Clear();
+            if (items != null)
+            {
+                foreach (var it in items)
+                {
+                    if (it != null) _multiSelectedItems.Add(it);
+                }
+            }
+            OnPropertyChanged(nameof(MultiSelectedCount));
+            OnPropertyChanged(nameof(MultiSelectionSummary));
+            OnPropertyChanged(nameof(HasMultiSelection));
+            RaiseCommands();
+        }
 
         public string SearchQuery
         {
@@ -286,6 +358,13 @@ namespace AndroidUtility.App.ViewModels
         public AsyncRelayCommand InstallSplitApksCommand { get; }
         public AsyncRelayCommand UpdateSelectedAppCommand { get; }
         public AsyncRelayCommand UninstallCommand { get; }
+        public AsyncRelayCommand ToggleDisableEnableCommand { get; }
+        public AsyncRelayCommand BackupSelectedCommand { get; }
+        public AsyncRelayCommand OpenBackupsCommand { get; }
+        public AsyncRelayCommand BatchBackupCommand { get; }
+        public AsyncRelayCommand BatchDisableCommand { get; }
+        public AsyncRelayCommand BatchEnableCommand { get; }
+        public AsyncRelayCommand BatchUninstallCommand { get; }
         public AsyncRelayCommand LaunchCommand { get; }
         public AsyncRelayCommand ForceStopCommand { get; }
         public AsyncRelayCommand ClearDataCommand { get; }
@@ -295,6 +374,7 @@ namespace AndroidUtility.App.ViewModels
 
         public ApplicationsViewModel(
             IAppManagementService appService,
+            IAppBackupService backupService,
             IAndroidBridgeService bridgeService,
             DeviceSessionManager sessionManager,
             IDialogService dialogService,
@@ -303,6 +383,7 @@ namespace AndroidUtility.App.ViewModels
             Func<string> getCustomBridgeApkPath)
         {
             _appService = appService ?? throw new ArgumentNullException(nameof(appService));
+            _backupService = backupService;
             _bridgeService = bridgeService;
             _sessionManager = sessionManager ?? throw new ArgumentNullException(nameof(sessionManager));
             _dialogService = dialogService ?? throw new ArgumentNullException(nameof(dialogService));
@@ -317,6 +398,13 @@ namespace AndroidUtility.App.ViewModels
             InstallSplitApksCommand = new AsyncRelayCommand(InstallSplitApksAsync, () => IsDeviceOnline && !IsBusyOperation);
             UpdateSelectedAppCommand = new AsyncRelayCommand(UpdateSelectedAppAsync, () => IsDeviceOnline && HasSelectedApplication && !IsBusyOperation);
             UninstallCommand = new AsyncRelayCommand(UninstallSelectedAsync, () => IsDeviceOnline && HasSelectedApplication && !IsBusyOperation);
+            ToggleDisableEnableCommand = new AsyncRelayCommand(ToggleDisableEnableSelectedAsync, () => IsDeviceOnline && HasSelectedApplication && !IsBusyOperation);
+            BackupSelectedCommand = new AsyncRelayCommand(BackupSelectedAsync, () => IsDeviceOnline && HasSelectedApplication && _backupService != null && !IsBusyOperation);
+            OpenBackupsCommand = new AsyncRelayCommand(OpenDeviceBackupsAsync, () => IsDeviceOnline && _backupService != null && !IsBusyOperation);
+            BatchBackupCommand = new AsyncRelayCommand(BatchBackupSelectedAsync, () => IsDeviceOnline && HasMultiSelection && _backupService != null && !IsBusyOperation);
+            BatchDisableCommand = new AsyncRelayCommand(BatchDisableSelectedAsync, () => IsDeviceOnline && HasMultiSelection && !IsBusyOperation);
+            BatchEnableCommand = new AsyncRelayCommand(BatchEnableSelectedAsync, () => IsDeviceOnline && HasMultiSelection && !IsBusyOperation);
+            BatchUninstallCommand = new AsyncRelayCommand(BatchUninstallSelectedAsync, () => IsDeviceOnline && HasMultiSelection && !IsBusyOperation);
             LaunchCommand = new AsyncRelayCommand(LaunchSelectedAsync, () => IsDeviceOnline && HasSelectedApplication && !IsBusyOperation);
             ForceStopCommand = new AsyncRelayCommand(ForceStopSelectedAsync, () => IsDeviceOnline && HasSelectedApplication && !IsBusyOperation);
             ClearDataCommand = new AsyncRelayCommand(ClearDataSelectedAsync, () => IsDeviceOnline && HasSelectedApplication && !IsBusyOperation);
@@ -330,13 +418,16 @@ namespace AndroidUtility.App.ViewModels
             CancelDetailsAndIcons();
             ActiveDevice = newDevice;
             _allItems.Clear();
+            _multiSelectedItems.Clear();
             FilteredApplications.Clear();
             SelectedApplication = null;
+            IsMultiSelectMode = false;
             BridgeStatus = new BridgeStatusInfo();
             OperationMessage = string.Empty;
             OperationFailed = false;
             IsLoading = false;
             IsBusyOperation = false;
+            RefreshDeviceBackupCount();
             OnPropertyChanged(nameof(CountSummary));
             OnPropertyChanged(nameof(ShowEmptyFilterState));
             OnPropertyChanged(nameof(ShowBridgeBanner));
@@ -345,6 +436,25 @@ namespace AndroidUtility.App.ViewModels
         public void UpdateDeviceMetadata(AndroidDevice updatedDevice)
         {
             ActiveDevice = updatedDevice;
+            RefreshDeviceBackupCount();
+        }
+
+        private void RefreshDeviceBackupCount()
+        {
+            if (_backupService == null || ActiveDevice == null || !ActiveDevice.IsOnline)
+            {
+                DeviceBackupCount = 0;
+                return;
+            }
+
+            try
+            {
+                DeviceBackupCount = _backupService.GetBackupsForDevice(ActiveDevice.StableDeviceId).Count;
+            }
+            catch
+            {
+                DeviceBackupCount = 0;
+            }
         }
 
         public async Task RefreshAsync(bool forceRefreshMetadata = false)
@@ -564,7 +674,8 @@ namespace AndroidUtility.App.ViewModels
 
         public async Task HandleDroppedFilesAsync(IReadOnlyList<string> paths)
         {
-            if (paths == null || paths.Count == 0 || !IsDeviceOnline || IsBusyOperation) return;
+            var session = _sessionManager.CurrentSession;
+            if (paths == null || paths.Count == 0 || session.Device == null || !session.Device.IsOnline || IsBusyOperation) return;
 
             var apkFiles = new List<string>();
             foreach (var p in paths)
@@ -587,6 +698,36 @@ namespace AndroidUtility.App.ViewModels
                 OperationMessage = "Dropped items did not contain any .apk or .apks files.";
                 return;
             }
+
+            var previewNames = apkFiles.Take(8).Select(Path.GetFileName).ToList();
+            if (apkFiles.Count > 8)
+            {
+                previewNames.Add("... and " + (apkFiles.Count - 8) + " more file(s)");
+            }
+
+            var flagsNote = (AllowDowngrade || GrantPermissions)
+                ? "\n\nActive options: " + string.Join(", ", new[]
+                  {
+                      AllowDowngrade ? "Downgrade (-d)" : null,
+                      GrantPermissions ? "Grant permissions (-g)" : null
+                  }.Where(s => s != null))
+                : string.Empty;
+
+            var confirmPrompt = apkFiles.Count == 1
+                ? string.Format("Install '{0}' onto {1}?{2}", Path.GetFileName(apkFiles[0]), session.Device.DisplayName, flagsNote)
+                : string.Format("Install these {0} APK file(s) onto {1}?\n\n• {2}{3}",
+                    apkFiles.Count,
+                    session.Device.DisplayName,
+                    string.Join("\n• ", previewNames),
+                    flagsNote);
+
+            var confirmed = await _dialogService.ConfirmAsync(
+                "Confirm APK Installation",
+                confirmPrompt,
+                "Install",
+                isDestructive: false);
+
+            if (!confirmed) return;
 
             await PerformInstallAsync(apkFiles);
         }
@@ -677,22 +818,325 @@ namespace AndroidUtility.App.ViewModels
             var session = _sessionManager.CurrentSession;
             if (item == null || session.Device == null || !session.Device.IsOnline) return;
 
-            var warning = item.IsSystemApp
-                ? "\n\nNote: This is a system application; Android may block standard uninstallation."
-                : string.Empty;
+            var message = item.IsSystemApp
+                ? string.Format(
+                    "Force-uninstall system app '{0}' ({1}) for user 0 on {2}?\n\n" +
+                    "This runs 'pm uninstall --user 0' (reversible via Backups & Restore on this exact device).",
+                    item.ApplicationName, item.PackageName, session.Device.DisplayName)
+                : string.Format(
+                    "Uninstall '{0}' ({1}) from {2}?",
+                    item.ApplicationName, item.PackageName, session.Device.DisplayName);
 
-            var confirmed = await _dialogService.ConfirmAsync(
-                "Uninstall Application",
-                "Uninstall '" + item.ApplicationName + "' (" + item.PackageName + ") from " + session.Device.DisplayName + "?" + warning,
-                "Uninstall",
+            var confirm = await _dialogService.ConfirmWithCheckboxAsync(
+                item.IsSystemApp ? "Force Uninstall System App" : "Uninstall Application",
+                message,
+                "Back up APK(s) for " + session.Device.DisplayName + " before uninstalling",
+                defaultChecked: _backupService != null,
+                primaryButtonText: item.IsSystemApp ? "Force Uninstall" : "Uninstall",
                 isDestructive: true);
 
-            if (!confirmed) return;
+            if (!confirm.Confirmed) return;
 
             await ExecutePackageActionAsync(
-                "Uninstalling " + item.PackageName + "...",
-                (serial, ct) => _appService.UninstallApplicationAsync(serial, item.PackageName, ct),
+                (item.IsSystemApp ? "Force-uninstalling " : "Uninstalling ") + item.PackageName + "...",
+                async (serial, ct) =>
+                {
+                    if (confirm.IsChecked && _backupService != null)
+                    {
+                        var bk = await _backupService.BackupApplicationAsync(
+                            serial,
+                            session.Device.StableDeviceId,
+                            session.Device.DisplayName,
+                            item.Model,
+                            markAsForceUninstalledForUser0: item.IsSystemApp,
+                            cancellationToken: ct);
+                        RefreshDeviceBackupCount();
+                        if (!bk.Success && !item.IsSystemApp)
+                        {
+                            return new AppOperationResult
+                            {
+                                Success = false,
+                                Summary = "Aborted uninstall because backup failed.",
+                                Details = bk.Details,
+                                ExitCode = -1
+                            };
+                        }
+                    }
+
+                    return item.IsSystemApp
+                        ? await _appService.ForceUninstallForUserAsync(serial, item.PackageName, 0, ct)
+                        : await _appService.UninstallApplicationAsync(serial, item.PackageName, ct);
+                },
                 refreshAfterSuccess: true);
+        }
+
+        private async Task ToggleDisableEnableSelectedAsync()
+        {
+            var item = SelectedApplication;
+            var session = _sessionManager.CurrentSession;
+            if (item == null || session.Device == null || !session.Device.IsOnline) return;
+
+            var disabling = item.IsEnabled;
+            if (disabling)
+            {
+                var confirmed = await _dialogService.ConfirmAsync(
+                    "Disable Application",
+                    "Disable '" + item.ApplicationName + "' (" + item.PackageName + ") for user 0 on " + session.Device.DisplayName + "?",
+                    "Disable",
+                    isDestructive: true);
+                if (!confirmed) return;
+            }
+
+            await ExecutePackageActionAsync(
+                (disabling ? "Disabling " : "Enabling ") + item.PackageName + "...",
+                (serial, ct) => disabling
+                    ? _appService.DisableApplicationAsync(serial, item.PackageName, 0, ct)
+                    : _appService.EnableApplicationAsync(serial, item.PackageName, ct),
+                refreshAfterSuccess: true);
+        }
+
+        private async Task BackupSelectedAsync()
+        {
+            var item = SelectedApplication;
+            var session = _sessionManager.CurrentSession;
+            if (item == null || _backupService == null || session.Device == null || !session.Device.IsOnline) return;
+
+            await ExecutePackageActionAsync(
+                "Backing up " + item.ApplicationName + "...",
+                async (serial, ct) =>
+                {
+                    var res = await _backupService.BackupApplicationAsync(
+                        serial,
+                        session.Device.StableDeviceId,
+                        session.Device.DisplayName,
+                        item.Model,
+                        markAsForceUninstalledForUser0: false,
+                        cancellationToken: ct);
+                    RefreshDeviceBackupCount();
+                    return new AppOperationResult
+                    {
+                        Success = res.Success,
+                        Summary = res.Summary,
+                        Details = res.Details,
+                        ExitCode = res.Success ? 0 : -1
+                    };
+                },
+                refreshAfterSuccess: false);
+        }
+
+        private async Task OpenDeviceBackupsAsync()
+        {
+            var session = _sessionManager.CurrentSession;
+            if (_backupService == null || session.Device == null || !session.Device.IsOnline) return;
+
+            var serial = session.Serial;
+            var stableId = session.Device.StableDeviceId;
+            var displayName = session.Device.DisplayName;
+            var deviceBackupDir = Path.Combine(_backupService.BackupsRootDirectory, _backupService.ComputeDeviceKey(stableId));
+            var restoredAny = false;
+
+            await _dialogService.ShowDeviceBackupsDialogAsync(
+                displayName,
+                stableId,
+                deviceBackupDir,
+                () => _backupService.GetBackupsForDevice(stableId),
+                ct => _appService.GetUninstalledSystemPackagesAsync(serial, 0, ct),
+                async rec =>
+                {
+                    var res = await _backupService.RestoreBackupAsync(serial, stableId, rec, null, session.CancellationToken);
+                    if (res.Success) restoredAny = true;
+                    return res;
+                },
+                async pkg =>
+                {
+                    var res = await _appService.RestoreExistingPackageAsync(serial, pkg, 0, session.CancellationToken);
+                    if (res.Success) restoredAny = true;
+                    return res;
+                },
+                rec =>
+                {
+                    var ok = _backupService.DeleteBackup(stableId, rec);
+                    RefreshDeviceBackupCount();
+                    return ok;
+                });
+
+            RefreshDeviceBackupCount();
+            if (restoredAny)
+            {
+                await RefreshAsync(forceRefreshMetadata: true);
+            }
+        }
+
+        private async Task BatchBackupSelectedAsync()
+        {
+            var targets = _multiSelectedItems.ToList();
+            var session = _sessionManager.CurrentSession;
+            if (targets.Count == 0 || _backupService == null || session.Device == null || !session.Device.IsOnline) return;
+
+            await RunBatchActionAsync(
+                targets,
+                "Backing up",
+                async (serial, app, ct) =>
+                {
+                    var res = await _backupService.BackupApplicationAsync(
+                        serial, session.Device.StableDeviceId, session.Device.DisplayName, app.Model, false, ct);
+                    return new AppOperationResult { Success = res.Success, Summary = res.Summary, Details = res.Details };
+                },
+                refreshAfter: false);
+
+            RefreshDeviceBackupCount();
+        }
+
+        private async Task BatchDisableSelectedAsync()
+        {
+            var targets = _multiSelectedItems.ToList();
+            var session = _sessionManager.CurrentSession;
+            if (targets.Count == 0 || session.Device == null || !session.Device.IsOnline) return;
+
+            var confirmed = await _dialogService.ConfirmAsync(
+                "Disable Selected Applications",
+                string.Format("Disable {0} selected application(s) on {1}?", targets.Count, session.Device.DisplayName),
+                "Disable All",
+                isDestructive: true);
+            if (!confirmed) return;
+
+            await RunBatchActionAsync(
+                targets,
+                "Disabling",
+                (serial, app, ct) => _appService.DisableApplicationAsync(serial, app.PackageName, 0, ct),
+                refreshAfter: true);
+        }
+
+        private async Task BatchEnableSelectedAsync()
+        {
+            var targets = _multiSelectedItems.ToList();
+            var session = _sessionManager.CurrentSession;
+            if (targets.Count == 0 || session.Device == null || !session.Device.IsOnline) return;
+
+            await RunBatchActionAsync(
+                targets,
+                "Enabling",
+                (serial, app, ct) => _appService.EnableApplicationAsync(serial, app.PackageName, ct),
+                refreshAfter: true);
+        }
+
+        private async Task BatchUninstallSelectedAsync()
+        {
+            var targets = _multiSelectedItems.ToList();
+            var session = _sessionManager.CurrentSession;
+            if (targets.Count == 0 || session.Device == null || !session.Device.IsOnline) return;
+
+            var sysCount = targets.Count(t => t.IsSystemApp);
+            var preview = string.Join("\n• ", targets.Take(8).Select(t => t.ApplicationName + " (" + t.PackageName + ")"));
+            if (targets.Count > 8) preview += "\n• ... and " + (targets.Count - 8) + " more";
+
+            var sysNote = sysCount > 0
+                ? string.Format("\n\nIncludes {0} system app(s), which will be force-uninstalled for user 0 (reversible via Backups & Restore).", sysCount)
+                : string.Empty;
+
+            var confirm = await _dialogService.ConfirmWithCheckboxAsync(
+                "Batch Uninstall Applications",
+                string.Format("Uninstall {0} selected application(s) from {1}?\n\n• {2}{3}",
+                    targets.Count, session.Device.DisplayName, preview, sysNote),
+                "Back up APK(s) for " + session.Device.DisplayName + " before uninstalling",
+                defaultChecked: _backupService != null,
+                primaryButtonText: "Uninstall " + targets.Count + " App(s)",
+                isDestructive: true);
+
+            if (!confirm.Confirmed) return;
+
+            await RunBatchActionAsync(
+                targets,
+                "Uninstalling",
+                async (serial, app, ct) =>
+                {
+                    if (confirm.IsChecked && _backupService != null)
+                    {
+                        await _backupService.BackupApplicationAsync(
+                            serial,
+                            session.Device.StableDeviceId,
+                            session.Device.DisplayName,
+                            app.Model,
+                            markAsForceUninstalledForUser0: app.IsSystemApp,
+                            cancellationToken: ct);
+                    }
+
+                    return app.IsSystemApp
+                        ? await _appService.ForceUninstallForUserAsync(serial, app.PackageName, 0, ct)
+                        : await _appService.UninstallApplicationAsync(serial, app.PackageName, ct);
+                },
+                refreshAfter: true);
+
+            RefreshDeviceBackupCount();
+        }
+
+        private async Task RunBatchActionAsync(
+            IReadOnlyList<ApplicationItemViewModel> targets,
+            string verb,
+            Func<string, ApplicationItemViewModel, CancellationToken, Task<AppOperationResult>> itemAction,
+            bool refreshAfter)
+        {
+            var session = _sessionManager.CurrentSession;
+            if (session.Device == null || !session.Device.IsOnline || targets.Count == 0) return;
+
+            var targetSerial = session.Serial;
+            var generation = session.Generation;
+            var succeeded = 0;
+            var failedItems = new List<string>();
+
+            IsBusyOperation = true;
+            OperationFailed = false;
+            try
+            {
+                for (var i = 0; i < targets.Count; i++)
+                {
+                    if (!_sessionManager.IsCurrentSession(generation, targetSerial)) return;
+                    var item = targets[i];
+                    var progress = string.Format("{0} {1} of {2}: {3}...", verb, i + 1, targets.Count, item.ApplicationName);
+                    OperationMessage = progress;
+                    _statusCallback(progress);
+
+                    var res = await itemAction(targetSerial, item, session.CancellationToken);
+                    if (res.Success)
+                    {
+                        succeeded++;
+                    }
+                    else
+                    {
+                        failedItems.Add(item.PackageName + " (" + (string.IsNullOrWhiteSpace(res.Details) ? res.Summary : res.Details) + ")");
+                    }
+                }
+
+                if (!_sessionManager.IsCurrentSession(generation, targetSerial)) return;
+
+                OperationFailed = failedItems.Count > 0;
+                OperationMessage = failedItems.Count == 0
+                    ? string.Format("{0} completed: {1} of {2} application(s) succeeded.", verb, succeeded, targets.Count)
+                    : string.Format("{0} finished: {1} succeeded, {2} failed. First error: {3}", verb, succeeded, failedItems.Count, failedItems[0]);
+                _statusCallback(OperationMessage);
+
+                if (refreshAfter && succeeded > 0)
+                {
+                    IsBusyOperation = false;
+                    await RefreshAsync(forceRefreshMetadata: false);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+            }
+            catch (Exception ex)
+            {
+                if (_sessionManager.IsCurrentSession(generation, targetSerial))
+                {
+                    OperationFailed = true;
+                    OperationMessage = ex.Message;
+                    _statusCallback("Batch operation failed: " + ex.Message);
+                }
+            }
+            finally
+            {
+                IsBusyOperation = false;
+            }
         }
 
         private async Task LaunchSelectedAsync()
@@ -889,6 +1333,13 @@ namespace AndroidUtility.App.ViewModels
             InstallSplitApksCommand?.RaiseCanExecuteChanged();
             UpdateSelectedAppCommand?.RaiseCanExecuteChanged();
             UninstallCommand?.RaiseCanExecuteChanged();
+            ToggleDisableEnableCommand?.RaiseCanExecuteChanged();
+            BackupSelectedCommand?.RaiseCanExecuteChanged();
+            OpenBackupsCommand?.RaiseCanExecuteChanged();
+            BatchBackupCommand?.RaiseCanExecuteChanged();
+            BatchDisableCommand?.RaiseCanExecuteChanged();
+            BatchEnableCommand?.RaiseCanExecuteChanged();
+            BatchUninstallCommand?.RaiseCanExecuteChanged();
             LaunchCommand?.RaiseCanExecuteChanged();
             ForceStopCommand?.RaiseCanExecuteChanged();
             ClearDataCommand?.RaiseCanExecuteChanged();

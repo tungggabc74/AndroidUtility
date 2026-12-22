@@ -1,4 +1,4 @@
-# Architecture Overview (v1.0 — WinUI 3 / .NET 10)
+# Architecture Overview (v1.1 — WinUI 3 / .NET 10)
 
 ## Layers
 

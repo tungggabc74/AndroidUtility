@@ -3,8 +3,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <ScrollViewer Padding="24,20">
-        <StackPanel MaxWidth="960" Spacing="16">
+    <ScrollViewer x:Name="SettingsScrollViewer" Padding="24,20">
+        <StackPanel HorizontalAlignment="Stretch" Spacing="16">
             <StackPanel Spacing="2">
                 <TextBlock Text="Settings" Style="{ThemeResource TitleTextBlockStyle}" />
                 <TextBlock Text="{Binding StorageModeDisplay}" Style="{ThemeResource CaptionTextBlockStyle}"
@@ -12,7 +12,7 @@
             </StackPanel>
 
             <!-- 1. Android Debug Bridge (ADB) -->
-            <Border Style="{StaticResource FluentCardStyle}">
+            <Border x:Name="AdbSectionCard" Style="{StaticResource FluentCardStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock Text="Android Debug Bridge (ADB)" Style="{ThemeResource SubtitleTextBlockStyle}" />
                     <TextBlock Text="Configure the official Google Android SDK Platform-Tools (adb.exe). Android Studio is not required."
@@ -62,7 +62,7 @@
             </Border>
 
             <!-- 2. Optional Android Metadata Bridge -->
-            <Border Style="{StaticResource FluentCardStyle}">
+            <Border x:Name="BridgeSectionCard" Style="{StaticResource FluentCardStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock Text="Android Metadata Bridge (Optional Companion)" Style="{ThemeResource SubtitleTextBlockStyle}" />
                     <TextBlock Text="Provides authentic localized application names, native/adaptive icons, launcher labels, and split APK metadata directly from Android's PackageManager over ADB. Never installed automatically."
@@ -100,7 +100,7 @@
             </Border>
 
             <!-- 3. Saved Wireless Devices -->
-            <Border Style="{StaticResource FluentCardStyle}">
+            <Border x:Name="WirelessSectionCard" Style="{StaticResource FluentCardStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock Text="Saved Wireless Endpoints" Style="{ThemeResource SubtitleTextBlockStyle}" />
                     <TextBlock Text="Explicitly disconnected wireless devices remain disconnected until you manually reconnect them. Disconnecting never changes Android's wireless debugging setting."
@@ -132,10 +132,10 @@
             </Border>
 
             <!-- 4. scrcpy Integration -->
-            <Border Style="{StaticResource FluentCardStyle}">
+            <Border x:Name="ScrcpySectionCard" Style="{StaticResource FluentCardStyle}">
                 <StackPanel Spacing="10">
                     <TextBlock Text="scrcpy Integration (Optional External Tool)" Style="{ThemeResource SubtitleTextBlockStyle}" />
-                    <TextBlock Text="scrcpy is not bundled or automatically downloaded. Import an official Windows ZIP release or select an existing local copy."
+                    <TextBlock Text="scrcpy is not bundled or automatically downloaded. Import an official Windows ZIP release or an existing scrcpy folder/executable — Android Utility makes a local managed copy so mirroring stays working even if you move or delete the original files."
                                Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap" />
 
                     <TextBlock Text="{Binding ScrcpyStatusSummary}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
@@ -147,7 +147,8 @@
 
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Import / Replace scrcpy ZIP..." Style="{ThemeResource AccentButtonStyle}" Command="{Binding ImportScrcpyZipCommand}" />
-                        <Button Content="Select Existing scrcpy.exe..." Command="{Binding SelectExistingScrcpyCommand}" />
+                        <Button Content="Import Existing Folder (Copy Locally)..." Command="{Binding ImportExistingScrcpyFolderCommand}" />
+                        <Button Content="Import scrcpy.exe (Copy Locally)..." Command="{Binding SelectExistingScrcpyCommand}" />
                         <Button Content="Remove Managed Copy" Command="{Binding RemoveManagedScrcpyCommand}" />
                         <Button Content="scrcpy Releases" Command="{Binding OpenScrcpyLinkCommand}" />
                     </StackPanel>
@@ -158,7 +159,7 @@
             </Border>
 
             <!-- 5. Appearance & Connection Preferences -->
-            <Border Style="{StaticResource FluentCardStyle}">
+            <Border x:Name="PreferencesSectionCard" Style="{StaticResource FluentCardStyle}">
                 <StackPanel Spacing="12">
                     <TextBlock Text="Appearance, Polling &amp; Logcat" Style="{ThemeResource SubtitleTextBlockStyle}" />
 

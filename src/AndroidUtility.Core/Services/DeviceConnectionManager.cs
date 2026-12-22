@@ -1004,6 +1004,8 @@ namespace AndroidUtility.Core.Services
                 target.BatteryPercentage = source.BatteryPercentage;
             if (!string.IsNullOrWhiteSpace(source.Locale))
                 target.Locale = source.Locale;
+            if (!string.IsNullOrWhiteSpace(source.HardwareSerial))
+                target.HardwareSerial = source.HardwareSerial;
         }
 
         private static int GetSortRank(AndroidDevice d)

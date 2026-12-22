@@ -10,8 +10,36 @@ using AndroidUtility.Core.Models;
 
 namespace AndroidUtility.App.ViewModels
 {
+    public enum SettingsSectionTarget
+    {
+        None = 0,
+        Adb = 1,
+        Bridge = 2,
+        Wireless = 3,
+        Scrcpy = 4,
+        Preferences = 5
+    }
+
     public sealed class SettingsViewModel : ViewModelBase
     {
+        public event EventHandler<SettingsSectionTarget> ScrollToSectionRequested;
+        public SettingsSectionTarget PendingScrollTarget { get; private set; } = SettingsSectionTarget.None;
+
+        public void RequestScrollToSection(SettingsSectionTarget target)
+        {
+            PendingScrollTarget = target;
+            if (target != SettingsSectionTarget.None)
+            {
+                ScrollToSectionRequested?.Invoke(this, target);
+            }
+        }
+
+        public SettingsSectionTarget ConsumePendingScrollTarget()
+        {
+            var t = PendingScrollTarget;
+            PendingScrollTarget = SettingsSectionTarget.None;
+            return t;
+        }
         private readonly IAdbService _adbService;
         private readonly IScrcpyService _scrcpyService;
         private readonly IAndroidBridgeService _bridgeService;
@@ -187,6 +215,7 @@ namespace AndroidUtility.App.ViewModels
                 if (SetProperty(ref _isImportingScrcpy, value))
                 {
                     ImportScrcpyZipCommand.RaiseCanExecuteChanged();
+                    ImportExistingScrcpyFolderCommand.RaiseCanExecuteChanged();
                     SelectExistingScrcpyCommand.RaiseCanExecuteChanged();
                     RemoveManagedScrcpyCommand.RaiseCanExecuteChanged();
                 }
@@ -256,6 +285,7 @@ namespace AndroidUtility.App.ViewModels
         public AsyncRelayCommand RefreshBridgeMetadataCommand { get; }
         public AsyncRelayCommand BrowseBridgeApkCommand { get; }
         public AsyncRelayCommand ImportScrcpyZipCommand { get; }
+        public AsyncRelayCommand ImportExistingScrcpyFolderCommand { get; }
         public AsyncRelayCommand SelectExistingScrcpyCommand { get; }
         public AsyncRelayCommand RemoveManagedScrcpyCommand { get; }
         public AsyncRelayCommand ForgetSavedEndpointCommand { get; }
@@ -298,6 +328,7 @@ namespace AndroidUtility.App.ViewModels
             RefreshBridgeMetadataCommand = new AsyncRelayCommand(() => _refreshBridgeMetadataAction(), () => HasOnlineDevice && !IsBusyBridge);
             BrowseBridgeApkCommand = new AsyncRelayCommand(BrowseBridgeApkAsync);
             ImportScrcpyZipCommand = new AsyncRelayCommand(ImportScrcpyZipAsync, () => !IsImportingScrcpy);
+            ImportExistingScrcpyFolderCommand = new AsyncRelayCommand(ImportExistingScrcpyFolderAsync, () => !IsImportingScrcpy);
             SelectExistingScrcpyCommand = new AsyncRelayCommand(SelectExistingScrcpyAsync, () => !IsImportingScrcpy);
             RemoveManagedScrcpyCommand = new AsyncRelayCommand(RemoveManagedScrcpyAsync, () => IsScrcpyManaged && !IsImportingScrcpy);
             ForgetSavedEndpointCommand = new AsyncRelayCommand(p => _forgetEndpointAction(p as string));
@@ -483,24 +514,36 @@ namespace AndroidUtility.App.ViewModels
             }
         }
 
+        private async Task ImportExistingScrcpyFolderAsync()
+        {
+            var folderPath = await _dialogService.SelectFolderAsync("Select Existing scrcpy Folder (Copied Locally)");
+            if (string.IsNullOrWhiteSpace(folderPath)) return;
+            await CopyExistingScrcpyLocallyAsync(folderPath);
+        }
+
         private async Task SelectExistingScrcpyAsync()
         {
-            var exePath = await _dialogService.OpenFileAsync("Select Existing scrcpy.exe", new[] { ".exe" });
+            var exePath = await _dialogService.OpenFileAsync("Select Existing scrcpy.exe (Copied Locally)", new[] { ".exe" });
             if (string.IsNullOrWhiteSpace(exePath)) return;
+            await CopyExistingScrcpyLocallyAsync(exePath);
+        }
 
+        private async Task CopyExistingScrcpyLocallyAsync(string exeOrFolderPath)
+        {
             IsImportingScrcpy = true;
-            ScrcpyMessage = "Validating selected scrcpy installation...";
+            ScrcpyMessage = "Copying scrcpy into application-managed folder and verifying...";
+            _statusCallback(ScrcpyMessage);
 
             try
             {
-                var status = await _scrcpyService.SelectExistingInstallationAsync(exePath);
+                var status = await _scrcpyService.ImportFromDirectoryOrExeAsync(exeOrFolderPath);
                 ScrcpyStatus = status;
                 _onScrcpyStatusChanged(status);
 
                 if (status.IsInstalled)
                 {
-                    ScrcpyMessage = "Configured existing scrcpy: " + status.VersionText;
-                    _statusCallback(ScrcpyMessage);
+                    ScrcpyMessage = "Copied " + status.VersionText + " locally into " + status.DirectoryPath + " (independent of the original source folder).";
+                    _statusCallback("scrcpy imported locally: " + status.VersionText);
                 }
                 else
                 {

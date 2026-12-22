@@ -4,7 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <ScrollViewer Padding="24,20">
-        <StackPanel MaxWidth="1100" Spacing="16">
+        <StackPanel HorizontalAlignment="Stretch" Spacing="16">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

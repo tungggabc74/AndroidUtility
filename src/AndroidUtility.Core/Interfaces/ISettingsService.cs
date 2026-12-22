@@ -8,6 +8,7 @@ namespace AndroidUtility.Core.Interfaces
         string SettingsFilePath { get; }
         string ManagedToolsDirectory { get; }
         string CacheDirectory { get; }
+        string BackupsDirectory { get; }
         bool IsPortableMode { get; }
 
         AppSettings Load();

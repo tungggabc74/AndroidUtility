@@ -19,26 +19,87 @@ namespace AndroidUtility.App.Views
         {
             base.OnNavigatedTo(e);
             DataContext = e.Parameter;
+            SyncSelectionMode();
+        }
+
+        private void OnMultiSelectModeChanged(object sender, RoutedEventArgs e)
+        {
+            SyncSelectionMode();
+        }
+
+        private void SyncSelectionMode()
+        {
+            if (DataContext is ApplicationsViewModel vm)
+            {
+                AppsListView.SelectionMode = vm.IsMultiSelectMode
+                    ? ListViewSelectionMode.Multiple
+                    : ListViewSelectionMode.Single;
+                vm.SetMultiSelectedApplications(AppsListView.SelectedItems.OfType<ApplicationItemViewModel>());
+            }
+        }
+
+        private void OnAppsSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (DataContext is ApplicationsViewModel vm && vm.IsMultiSelectMode)
+            {
+                vm.SetMultiSelectedApplications(AppsListView.SelectedItems.OfType<ApplicationItemViewModel>());
+            }
+        }
+
+        private void OnSelectAllVisibleClick(object sender, RoutedEventArgs e)
+        {
+            if (AppsListView.SelectionMode == ListViewSelectionMode.Multiple)
+            {
+                AppsListView.SelectAll();
+            }
+        }
+
+        private void OnClearMultiSelectionClick(object sender, RoutedEventArgs e)
+        {
+            AppsListView.SelectedItems.Clear();
+            if (DataContext is ApplicationsViewModel vm)
+            {
+                vm.SetMultiSelectedApplications(Array.Empty<ApplicationItemViewModel>());
+            }
         }
 
         private void OnDragOver(object sender, DragEventArgs e)
         {
-            if (e.DataView.Contains(StandardDataFormats.StorageItems))
+            if (DataContext is ApplicationsViewModel vm && vm.IsDeviceOnline &&
+                e.DataView.Contains(StandardDataFormats.StorageItems))
             {
                 e.AcceptedOperation = DataPackageOperation.Copy;
-                e.DragUIOverride.Caption = "Install APK on selected device";
+                e.DragUIOverride.Caption = "Install APK on " + (vm.ActiveDevice?.DisplayName ?? "device");
+                e.DragUIOverride.IsGlyphVisible = true;
+                DropOverlay.Visibility = Visibility.Visible;
+                e.Handled = true;
             }
+        }
+
+        private void OnDragLeave(object sender, DragEventArgs e)
+        {
+            DropOverlay.Visibility = Visibility.Collapsed;
         }
 
         private async void OnDrop(object sender, DragEventArgs e)
         {
+            DropOverlay.Visibility = Visibility.Collapsed;
             if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
 
-            var items = await e.DataView.GetStorageItemsAsync();
-            var paths = items.Select(i => i.Path).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
-            if (DataContext is ApplicationsViewModel vm && paths.Count > 0)
+            e.Handled = true;
+            var deferral = e.GetDeferral();
+            try
             {
-                await vm.HandleDroppedFilesAsync(paths);
+                var items = await e.DataView.GetStorageItemsAsync();
+                var paths = items.Select(i => i.Path).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+                if (DataContext is ApplicationsViewModel vm && paths.Count > 0)
+                {
+                    await vm.HandleDroppedFilesAsync(paths);
+                }
+            }
+            finally
+            {
+                deferral.Complete();
             }
         }
     }

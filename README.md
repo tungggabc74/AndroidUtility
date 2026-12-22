@@ -23,9 +23,9 @@ A Windows 11 Fluent desktop utility built with **C#**, **.NET 10 LTS**, **WinUI 
   - Per-device, per-Android-user, locale-aware disk cache with automatic invalidation on install/update/uninstall or device language changes.
   - Case-insensitive instant search across real display names, launcher labels, and exact package identifiers.
 - **Full Device Utility Suite**
-  - **Dashboard & Device Information:** Device, Android, CPU, GPU, Memory, Storage (visual bars), Display, and Battery with `Unavailable` fallback for unsupported fields and clipboard report export.
-  - **Application Manager:** Virtualized list, single/split APK & `.apks` install, drag-and-drop install, Launch, Force Stop, Clear Data, and Uninstall (with confirmation dialogs).
-  - **scrcpy Screen Mirroring:** User-supplied Windows ZIP import (Zip-Slip validated), version/flag capability probing, configurable resolution/FPS/orientation/audio/recording/display options, consistent `ADB` environment variable forwarding, and session stop.
+  - **Dashboard & Device Information:** Full-width responsive layout; Device, Android, CPU, GPU, Memory, Storage (visual bars), Display, and Battery with `Unavailable` fallback, clipboard report export, and safe **Edit** controls for Display resolution/density (`wm size` / `wm density` + reset) and Device Name.
+  - **Application Manager:** Virtualized list, Multi-Select batch operations (Backup, Disable, Enable, Uninstall), device-tied APK Backups & Restore (including force-uninstalled user-0 system apps via `install-existing`), single/split APK & `.apks` install, drag-and-drop install with confirmation dialog, Launch, Force Stop, Clear Data, and Uninstall.
+  - **scrcpy Screen Mirroring:** User-supplied Windows ZIP or existing folder/`scrcpy.exe` import (always copied locally into managed storage so source deletion won't break mirroring), auto-snap Settings navigation, version/flag capability probing, configurable resolution/FPS/orientation/audio/recording/display options, consistent `ADB` environment variable forwarding, and session stop.
   - **Logcat Viewer:** High-volume virtualized `threadtime` streaming, coalesced UI batching, Start/Stop/Pause/Resume/Clear Display, search, severity/tag/PID/package filtering, copy, and `.txt` export.
   - **ADB Console:** Direct `adb.exe` execution (no `cmd.exe`), host vs device scope badges, Up/Down history, cancellation, copy/paste/save, and clear non-interactive TTY notices.
 
@@ -81,7 +81,7 @@ AndroidUtility/
 .\android-bridge\build-apk.ps1
 
 # Build full release (Bridge APK + Tests + Self-Contained Portable ZIP + Inno Setup if installed)
-.\scripts\release.ps1 -Version 1.0.0
+.\scripts\release.ps1 -Version 1.1.0
 ```
 
 ### Run Compiled Application
@@ -102,8 +102,8 @@ AndroidUtility/
 
 ## Distribution Releases
 
-- **Self-Contained Portable ZIP:** `.\packaging\portable\build-portable.ps1 -Version 1.0.0` → `artifacts\releases\AndroidUtility-1.0.0-win-x64-portable.zip`
-- **Inno Setup Windows Installer:** `.\packaging\inno-setup\build-installer.ps1 -Version 1.0.0` → `artifacts\releases\AndroidUtility-1.0.0-win-x64-setup.exe` (preserves `%LOCALAPPDATA%\AndroidUtility` settings and metadata caches across upgrades and by default on uninstall).
+- **Self-Contained Portable ZIP:** `.\packaging\portable\build-portable.ps1 -Version 1.1.0` → `artifacts\releases\AndroidUtility-1.1.0-win-x64-portable.zip`
+- **Inno Setup Windows Installer:** `.\packaging\inno-setup\build-installer.ps1 -Version 1.1.0` → `artifacts\releases\AndroidUtility-1.1.0-win-x64-setup.exe` (preserves `%LOCALAPPDATA%\AndroidUtility` settings and metadata caches across upgrades and by default on uninstall).
 
 ---
 

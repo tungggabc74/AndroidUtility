@@ -38,6 +38,7 @@ namespace AndroidUtility.Core.Models
     public sealed class AndroidDevice
     {
         public string Serial { get; set; } = string.Empty;
+        public string HardwareSerial { get; set; } = string.Empty;
         public DeviceConnectionState State { get; set; }
         public string RawState { get; set; } = string.Empty;
         public string Manufacturer { get; set; } = AppConstants.Unavailable;
@@ -73,6 +74,25 @@ namespace AndroidUtility.Core.Models
         public bool IsWireless
         {
             get { return ConnectionType == DeviceConnectionType.Wireless; }
+        }
+
+        /// <summary>
+        /// Stable physical device identifier preferring ro.serialno when available so backups remain bound
+        /// to the exact same physical device across both USB and Wi-Fi ADB transports.
+        /// </summary>
+        public string StableDeviceId
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(HardwareSerial) &&
+                    !string.Equals(HardwareSerial, AppConstants.Unavailable, StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(HardwareSerial, "unknown", StringComparison.OrdinalIgnoreCase))
+                {
+                    return HardwareSerial.Trim();
+                }
+
+                return (Serial ?? string.Empty).Trim();
+            }
         }
 
         public bool CanDisconnect
@@ -260,6 +280,7 @@ namespace AndroidUtility.Core.Models
             return new AndroidDevice
             {
                 Serial = Serial,
+                HardwareSerial = HardwareSerial,
                 State = State,
                 RawState = RawState,
                 Manufacturer = Manufacturer,

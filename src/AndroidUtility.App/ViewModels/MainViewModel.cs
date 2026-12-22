@@ -185,6 +185,7 @@ namespace AndroidUtility.App.ViewModels
             IDeviceConnectionManager connectionManager,
             IDeviceInfoService deviceInfoService,
             IAppManagementService appManagementService,
+            IAppBackupService appBackupService,
             IAndroidBridgeService bridgeService,
             ILogcatService logcatService,
             IScrcpyService scrcpyService,
@@ -222,11 +223,12 @@ namespace AndroidUtility.App.ViewModels
 
             Applications = new ApplicationsViewModel(
                 appManagementService,
+                appBackupService,
                 bridgeService,
                 _sessionManager,
                 dialogService,
                 SetStatus,
-                () => SelectedSection = NavigationSection.Settings,
+                () => NavigateToSettingsSection(SettingsSectionTarget.Bridge),
                 () => _settings.CustomBridgeApkPath);
 
             Mirroring = new MirroringViewModel(
@@ -236,7 +238,7 @@ namespace AndroidUtility.App.ViewModels
                 dispatcher,
                 SetStatus,
                 SaveAllSettings,
-                () => SelectedSection = NavigationSection.Settings);
+                () => NavigateToSettingsSection(SettingsSectionTarget.Scrcpy));
 
             Logcat = new LogcatViewModel(
                 logcatService,
@@ -315,6 +317,12 @@ namespace AndroidUtility.App.ViewModels
                 SelectedSection = NavigationSection.Settings;
                 SetStatus("ADB was not found. Configure Platform Tools in Settings.");
             }
+        }
+
+        private void NavigateToSettingsSection(SettingsSectionTarget target)
+        {
+            Settings.RequestScrollToSection(target);
+            SelectedSection = NavigationSection.Settings;
         }
 
         private async Task QuickMirrorAsync()

@@ -108,6 +108,8 @@ namespace AndroidUtility.App.ViewModels
         public RelayCommand OpenDeviceInfoCommand { get; }
         public RelayCommand QuickMirrorCommand { get; }
         public AsyncRelayCommand EnableWirelessTcpIpCommand { get; }
+        public AsyncRelayCommand EditDisplayCommand { get; }
+        public AsyncRelayCommand EditDeviceNameCommand { get; }
 
         public DashboardViewModel(
             IDeviceInfoService deviceInfoService,
@@ -136,6 +138,8 @@ namespace AndroidUtility.App.ViewModels
             OpenDeviceInfoCommand = new RelayCommand(() => _navigateCallback(NavigationSection.DeviceInfo));
             QuickMirrorCommand = new RelayCommand(() => _mirrorAction(), () => IsDeviceOnline);
             EnableWirelessTcpIpCommand = new AsyncRelayCommand(EnableTcpIpAsync, () => IsDeviceOnline && !IsLoading);
+            EditDisplayCommand = new AsyncRelayCommand(EditDisplayAsync, () => IsDeviceOnline && HasDeviceInfo && !IsLoading);
+            EditDeviceNameCommand = new AsyncRelayCommand(EditDeviceNameAsync, () => IsDeviceOnline && HasDeviceInfo && !IsLoading);
         }
 
         public void ClearForSessionChange(AndroidDevice newDevice)
@@ -230,6 +234,103 @@ namespace AndroidUtility.App.ViewModels
                 _statusCallback("Failed to enable TCP/IP: " + res.CombinedError);
                 await _dialogService.ShowErrorAsync("Wireless ADB Error", res.CombinedError);
             }
+        }
+
+        private async Task EditDisplayAsync()
+        {
+            var session = _sessionManager.CurrentSession;
+            if (session.Device == null || !session.Device.IsOnline || DeviceInfo == null) return;
+
+            var edit = await _dialogService.PromptDisplayEditAsync(DeviceInfo.Display);
+            if (edit == null || !edit.ApplyRequested) return;
+
+            var messages = new System.Collections.Generic.List<string>();
+            var hadError = false;
+
+            IsLoading = true;
+            try
+            {
+                if (edit.ResetResolution)
+                {
+                    var r = await _deviceInfoService.ResetDisplayResolutionAsync(session.Serial, session.CancellationToken);
+                    messages.Add(r.Success ? r.Summary : r.Details);
+                    if (!r.Success) hadError = true;
+                }
+                else if (edit.Width.HasValue && edit.Height.HasValue &&
+                         (edit.Width != DeviceInfo.Display.EffectiveWidth || edit.Height != DeviceInfo.Display.EffectiveHeight))
+                {
+                    var r = await _deviceInfoService.SetDisplayResolutionAsync(session.Serial, edit.Width.Value, edit.Height.Value, session.CancellationToken);
+                    messages.Add(r.Success ? r.Summary : r.Details);
+                    if (!r.Success) hadError = true;
+                }
+
+                if (edit.ResetDensity)
+                {
+                    var r = await _deviceInfoService.ResetDisplayDensityAsync(session.Serial, session.CancellationToken);
+                    messages.Add(r.Success ? r.Summary : r.Details);
+                    if (!r.Success) hadError = true;
+                }
+                else if (edit.DensityDpi.HasValue && edit.DensityDpi != DeviceInfo.Display.EffectiveDensity)
+                {
+                    var r = await _deviceInfoService.SetDisplayDensityAsync(session.Serial, edit.DensityDpi.Value, session.CancellationToken);
+                    messages.Add(r.Success ? r.Summary : r.Details);
+                    if (!r.Success) hadError = true;
+                }
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+
+            if (messages.Count > 0)
+            {
+                var summary = string.Join(" ", messages);
+                _statusCallback(summary);
+                if (hadError)
+                {
+                    await _dialogService.ShowErrorAsync("Display Update", summary);
+                }
+                await RefreshAsync();
+            }
+        }
+
+        private async Task EditDeviceNameAsync()
+        {
+            var session = _sessionManager.CurrentSession;
+            if (session.Device == null || !session.Device.IsOnline || DeviceInfo == null) return;
+
+            var initial = DeviceInfo.Device.DeviceName != AppConstants.Unavailable
+                ? DeviceInfo.Device.DeviceName
+                : DeviceInfo.Device.Model;
+
+            var newName = await _dialogService.PromptTextAsync(
+                "Edit Device Name",
+                "Update the Android device_name global setting for " + session.Device.DisplayName + ":",
+                "My Android Device",
+                "Save",
+                initial);
+
+            if (string.IsNullOrWhiteSpace(newName)) return;
+
+            IsLoading = true;
+            AppOperationResult res;
+            try
+            {
+                res = await _deviceInfoService.SetDeviceNameAsync(session.Serial, newName, session.CancellationToken);
+            }
+            finally
+            {
+                IsLoading = false;
+            }
+
+            _statusCallback(res.Success ? res.Summary : res.Details);
+            if (!res.Success)
+            {
+                await _dialogService.ShowErrorAsync("Edit Device Name Failed", res.Details);
+                return;
+            }
+
+            await RefreshAsync();
         }
 
         private void CopyFullReport()
@@ -331,6 +432,8 @@ namespace AndroidUtility.App.ViewModels
             CopySectionCommand?.RaiseCanExecuteChanged();
             QuickMirrorCommand?.RaiseCanExecuteChanged();
             EnableWirelessTcpIpCommand?.RaiseCanExecuteChanged();
+            EditDisplayCommand?.RaiseCanExecuteChanged();
+            EditDeviceNameCommand?.RaiseCanExecuteChanged();
         }
     }
 }

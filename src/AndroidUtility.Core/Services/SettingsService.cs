@@ -23,6 +23,7 @@ namespace AndroidUtility.Core.Services
         public string SettingsFilePath { get; }
         public string ManagedToolsDirectory { get; }
         public string CacheDirectory { get; }
+        public string BackupsDirectory { get; }
         public bool IsPortableMode { get; }
 
         public SettingsService()
@@ -42,6 +43,7 @@ namespace AndroidUtility.Core.Services
             SettingsFilePath = Path.Combine(DataDirectory, "settings.json");
             ManagedToolsDirectory = Path.Combine(DataDirectory, "tools");
             CacheDirectory = Path.Combine(DataDirectory, "cache");
+            BackupsDirectory = Path.Combine(DataDirectory, "backups");
         }
 
         public static string DetectDataDirectory(string baseDir, out bool isPortable)

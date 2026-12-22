@@ -47,6 +47,34 @@ namespace AndroidUtility.Core.Interfaces
             string packageName,
             CancellationToken cancellationToken = default(CancellationToken));
 
+        Task<AppOperationResult> ForceUninstallForUserAsync(
+            string deviceSerial,
+            string packageName,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken));
+
+        Task<AppOperationResult> DisableApplicationAsync(
+            string deviceSerial,
+            string packageName,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken));
+
+        Task<AppOperationResult> EnableApplicationAsync(
+            string deviceSerial,
+            string packageName,
+            CancellationToken cancellationToken = default(CancellationToken));
+
+        Task<AppOperationResult> RestoreExistingPackageAsync(
+            string deviceSerial,
+            string packageName,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken));
+
+        Task<IReadOnlyList<string>> GetUninstalledSystemPackagesAsync(
+            string deviceSerial,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken));
+
         Task<AppOperationResult> LaunchApplicationAsync(
             string deviceSerial,
             string packageName,

@@ -12,7 +12,7 @@
         </StackPanel>
 
         <ScrollViewer Padding="24,20" Visibility="{Binding IsDeviceOnline, Converter={StaticResource BoolToVis}}">
-            <StackPanel MaxWidth="1120" Spacing="12">
+            <StackPanel HorizontalAlignment="Stretch" Spacing="12">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -37,7 +37,10 @@
                         <Expander.Header>
                             <Grid HorizontalAlignment="Stretch">
                                 <TextBlock Text="Device" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                                <Button Content="Copy" HorizontalAlignment="Right" Command="{Binding CopySectionCommand}" CommandParameter="Device" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                    <Button Content="Edit Name" Command="{Binding EditDeviceNameCommand}" AutomationProperties.Name="Edit Device Name" />
+                                    <Button Content="Copy" Command="{Binding CopySectionCommand}" CommandParameter="Device" />
+                                </StackPanel>
                             </Grid>
                         </Expander.Header>
                         <Grid ColumnSpacing="20" RowSpacing="10">
@@ -50,15 +53,17 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="Manufacturer" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.Manufacturer}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Brand" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.Brand}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Text="Model" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.Model}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="Product Name" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.ProductName}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="2" Grid.Column="0"><TextBlock Text="Device Codename" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.DeviceCodename}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Text="Hardware Platform" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.HardwarePlatform}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="3" Grid.Column="0"><TextBlock Text="Serial Number" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.SerialNumber}" FontFamily="Consolas" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
-                            <StackPanel Grid.Row="3" Grid.Column="1"><TextBlock Text="Build Information" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.BuildInformation}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="0"><TextBlock Text="Device Name" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.DeviceName}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="0" Grid.Column="1"><TextBlock Text="Serial Number" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.SerialNumber}" FontFamily="Consolas" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="0"><TextBlock Text="Manufacturer" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.Manufacturer}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="1" Grid.Column="1"><TextBlock Text="Brand" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.Brand}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="0"><TextBlock Text="Model" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.Model}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="2" Grid.Column="1"><TextBlock Text="Product Name" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.ProductName}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="3" Grid.Column="0"><TextBlock Text="Device Codename" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.DeviceCodename}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="3" Grid.Column="1"><TextBlock Text="Hardware Platform" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.HardwarePlatform}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
+                            <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2"><TextBlock Text="Build Information" Style="{StaticResource FieldLabelTextStyle}" /><TextBlock Text="{Binding DeviceInfo.Device.BuildInformation}" Style="{StaticResource FieldValueTextStyle}" /></StackPanel>
                         </Grid>
                     </Expander>
 
@@ -161,7 +166,10 @@
                             <Expander.Header>
                                 <Grid HorizontalAlignment="Stretch">
                                     <TextBlock Text="Display" Style="{ThemeResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                                    <Button Content="Copy" HorizontalAlignment="Right" Command="{Binding CopySectionCommand}" CommandParameter="Display" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+                                        <Button Content="Edit" Command="{Binding EditDisplayCommand}" AutomationProperties.Name="Edit Display" />
+                                        <Button Content="Copy" Command="{Binding CopySectionCommand}" CommandParameter="Display" />
+                                    </StackPanel>
                                 </Grid>
                             </Expander.Header>
                             <StackPanel Spacing="8">

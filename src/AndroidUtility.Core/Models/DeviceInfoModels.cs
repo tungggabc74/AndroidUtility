@@ -6,6 +6,7 @@ namespace AndroidUtility.Core.Models
 {
     public sealed class DeviceIdentityInfo
     {
+        public string DeviceName { get; set; } = AppConstants.Unavailable;
         public string Manufacturer { get; set; } = AppConstants.Unavailable;
         public string Brand { get; set; } = AppConstants.Unavailable;
         public string Model { get; set; } = AppConstants.Unavailable;
@@ -82,6 +83,19 @@ namespace AndroidUtility.Core.Models
         public string ScreenResolution { get; set; } = AppConstants.Unavailable;
         public string DisplayDensity { get; set; } = AppConstants.Unavailable;
         public string RefreshRate { get; set; } = AppConstants.Unavailable;
+
+        public int? PhysicalWidth { get; set; }
+        public int? PhysicalHeight { get; set; }
+        public int? OverrideWidth { get; set; }
+        public int? OverrideHeight { get; set; }
+        public int? PhysicalDensity { get; set; }
+        public int? OverrideDensity { get; set; }
+
+        public int? EffectiveWidth { get { return OverrideWidth ?? PhysicalWidth; } }
+        public int? EffectiveHeight { get { return OverrideHeight ?? PhysicalHeight; } }
+        public int? EffectiveDensity { get { return OverrideDensity ?? PhysicalDensity; } }
+        public bool HasResolutionOverride { get { return OverrideWidth.HasValue && OverrideHeight.HasValue; } }
+        public bool HasDensityOverride { get { return OverrideDensity.HasValue; } }
     }
 
     public sealed class BatteryInfo

@@ -348,6 +348,137 @@ namespace AndroidUtility.Core.Services
             }
         }
 
+        public async Task<ScrcpyInstallationStatus> ImportFromDirectoryOrExeAsync(
+            string executableOrDirectoryPath,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var resolvedExe = ResolveScrcpyExecutable(executableOrDirectoryPath);
+            if (string.IsNullOrWhiteSpace(resolvedExe) || !File.Exists(resolvedExe))
+            {
+                return new ScrcpyInstallationStatus
+                {
+                    IsInstalled = false,
+                    Mode = ScrcpyInstallMode.None,
+                    ErrorMessage = "scrcpy.exe was not found at the selected location."
+                };
+            }
+
+            var sourceDir = Path.GetFullPath(Path.GetDirectoryName(resolvedExe) ?? string.Empty);
+            var hasServer = Directory.GetFiles(sourceDir, "scrcpy-server*").Length > 0;
+            if (!hasServer)
+            {
+                return new ScrcpyInstallationStatus
+                {
+                    IsInstalled = false,
+                    Mode = ScrcpyInstallMode.None,
+                    ErrorMessage = "scrcpy-server was not found next to scrcpy.exe. Select a complete scrcpy installation folder."
+                };
+            }
+
+            var managedFull = Path.GetFullPath(ManagedScrcpyDirectory);
+            if (string.Equals(sourceDir.TrimEnd('\\', '/'), managedFull.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+            {
+                return await ProbeInstallationAsync(
+                    Path.Combine(ManagedScrcpyDirectory, "scrcpy.exe"),
+                    ScrcpyInstallMode.Managed,
+                    cancellationToken).ConfigureAwait(false);
+            }
+
+            if (IsMirroring)
+            {
+                StopMirroring();
+            }
+
+            var parentDir = Path.GetDirectoryName(ManagedScrcpyDirectory);
+            Directory.CreateDirectory(parentDir);
+
+            var stagingDir = Path.Combine(parentDir, "scrcpy_staging_" + Guid.NewGuid().ToString("N"));
+            var backupDir = Path.Combine(parentDir, "scrcpy_backup_" + Guid.NewGuid().ToString("N"));
+
+            try
+            {
+                await Task.Run(() =>
+                {
+                    Directory.CreateDirectory(stagingDir);
+                    long totalBytes = 0;
+                    var sourcePrefix = sourceDir.EndsWith(Path.DirectorySeparatorChar.ToString())
+                        ? sourceDir
+                        : sourceDir + Path.DirectorySeparatorChar;
+
+                    foreach (var filePath in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var fullFile = Path.GetFullPath(filePath);
+                        if (!fullFile.StartsWith(sourcePrefix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        // Guard against copying recursively into self if user selected a parent of ManagedScrcpyDirectory
+                        if (fullFile.StartsWith(managedFull, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+
+                        var fi = new FileInfo(fullFile);
+                        totalBytes += fi.Length;
+                        if (totalBytes > MaxArchiveUncompressedBytes)
+                        {
+                            throw new InvalidOperationException("Selected folder exceeds the 512 MB safety ceiling. Select the dedicated scrcpy folder.");
+                        }
+
+                        var rel = fullFile.Substring(sourcePrefix.Length);
+                        var destFile = Path.Combine(stagingDir, rel);
+                        var destParent = Path.GetDirectoryName(destFile);
+                        if (!string.IsNullOrEmpty(destParent))
+                        {
+                            Directory.CreateDirectory(destParent);
+                        }
+
+                        File.Copy(fullFile, destFile, true);
+                    }
+                }, cancellationToken).ConfigureAwait(false);
+
+                if (!File.Exists(Path.Combine(stagingDir, "scrcpy.exe")))
+                {
+                    throw new InvalidOperationException("Copy completed without scrcpy.exe.");
+                }
+
+                if (Directory.Exists(ManagedScrcpyDirectory))
+                {
+                    Directory.Move(ManagedScrcpyDirectory, backupDir);
+                }
+
+                Directory.Move(stagingDir, ManagedScrcpyDirectory);
+
+                if (Directory.Exists(backupDir))
+                {
+                    TryDeleteDirectory(backupDir);
+                }
+
+                return await ProbeInstallationAsync(
+                    Path.Combine(ManagedScrcpyDirectory, "scrcpy.exe"),
+                    ScrcpyInstallMode.Managed,
+                    cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                if (!Directory.Exists(ManagedScrcpyDirectory) && Directory.Exists(backupDir))
+                {
+                    try { Directory.Move(backupDir, ManagedScrcpyDirectory); } catch { }
+                }
+
+                TryDeleteDirectory(stagingDir);
+
+                return new ScrcpyInstallationStatus
+                {
+                    IsInstalled = false,
+                    Mode = ScrcpyInstallMode.None,
+                    ErrorMessage = "Failed to copy scrcpy locally: " + ex.Message
+                };
+            }
+        }
+
         public async Task<ScrcpyInstallationStatus> SelectExistingInstallationAsync(
             string executableOrDirectoryPath,
             CancellationToken cancellationToken = default(CancellationToken))

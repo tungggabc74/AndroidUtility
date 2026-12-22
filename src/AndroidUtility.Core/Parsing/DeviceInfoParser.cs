@@ -600,14 +600,18 @@ namespace AndroidUtility.Core.Parsing
                 {
                     var m = ResolutionRegex.Match(rawLine);
                     if (!m.Success) continue;
+                    int w = 0, h = 0;
+                    var hasNums = int.TryParse(m.Groups[1].Value, out w) && int.TryParse(m.Groups[2].Value, out h);
                     var formatted = m.Groups[1].Value + " x " + m.Groups[2].Value + " px";
                     if (rawLine.IndexOf("Override", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         overrideSize = formatted;
+                        if (hasNums) { info.OverrideWidth = w; info.OverrideHeight = h; }
                     }
                     else
                     {
                         physical = formatted;
+                        if (hasNums) { info.PhysicalWidth = w; info.PhysicalHeight = h; }
                     }
                 }
 
@@ -634,14 +638,18 @@ namespace AndroidUtility.Core.Parsing
                 {
                     var m = Regex.Match(rawLine, @"(\d{2,4})");
                     if (!m.Success) continue;
+                    int d;
+                    var hasNum = int.TryParse(m.Groups[1].Value, out d);
                     var formatted = m.Groups[1].Value + " dpi";
                     if (rawLine.IndexOf("Override", StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         overrideDpi = formatted;
+                        if (hasNum) info.OverrideDensity = d;
                     }
                     else
                     {
                         physical = formatted;
+                        if (hasNum) info.PhysicalDensity = d;
                     }
                 }
 

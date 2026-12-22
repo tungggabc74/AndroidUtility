@@ -48,8 +48,9 @@ namespace AndroidUtility.Core.Services
                 timeout,
                 cancellationToken);
             var batteryTask = RunShellSafeAsync(deviceSerial, "dumpsys battery 2>/dev/null", timeout, cancellationToken);
+            var deviceNameTask = RunShellSafeAsync(deviceSerial, "settings get global device_name 2>/dev/null", TimeSpan.FromSeconds(6), cancellationToken);
 
-            await Task.WhenAll(propsTask, cpuTask, gpuTask, memTask, storageTask, displayTask, batteryTask)
+            await Task.WhenAll(propsTask, cpuTask, gpuTask, memTask, storageTask, displayTask, batteryTask, deviceNameTask)
                 .ConfigureAwait(false);
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -68,11 +69,20 @@ namespace AndroidUtility.Core.Services
             SplitCpuSection(cpuTask.Result.StandardOutput, out var unameArch, out var nprocOut, out var freqOut, out var cpuInfoOut);
             SplitDisplaySection(displayTask.Result.StandardOutput, out var wmSizeOut, out var wmDensityOut, out var dumpsysDisplayOut);
 
+            var identity = DeviceInfoParser.ParseIdentity(props, deviceSerial);
+            var rawDeviceName = (deviceNameTask.Result.StandardOutput ?? string.Empty).Trim();
+            if (deviceNameTask.Result.IsSuccess &&
+                !string.IsNullOrWhiteSpace(rawDeviceName) &&
+                !string.Equals(rawDeviceName, "null", StringComparison.OrdinalIgnoreCase))
+            {
+                identity.DeviceName = rawDeviceName;
+            }
+
             return new DeviceFullInfo
             {
                 TargetSerial = deviceSerial,
                 CollectedAt = DateTime.Now,
-                Device = DeviceInfoParser.ParseIdentity(props, deviceSerial),
+                Device = identity,
                 Android = DeviceInfoParser.ParseAndroidOs(props),
                 Cpu = DeviceInfoParser.ParseCpuInfo(cpuInfoOut, unameArch, nprocOut, freqOut, props),
                 Gpu = DeviceInfoParser.ParseGpuInfo(gpuTask.Result.StandardOutput, props),
@@ -80,6 +90,166 @@ namespace AndroidUtility.Core.Services
                 StorageVolumes = DeviceInfoParser.ParseStorageInfo(storageTask.Result.StandardOutput),
                 Display = DeviceInfoParser.ParseDisplayInfo(wmSizeOut, wmDensityOut, dumpsysDisplayOut, props),
                 Battery = DeviceInfoParser.ParseBatteryInfo(batteryTask.Result.StandardOutput)
+            };
+        }
+
+        public async Task<AppOperationResult> SetDisplayResolutionAsync(
+            string deviceSerial,
+            int width,
+            int height,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(deviceSerial))
+                return new AppOperationResult { Success = false, Summary = "No active device selected.", ExitCode = -1 };
+
+            if (width < 240 || width > 7680 || height < 240 || height > 7680)
+            {
+                return new AppOperationResult
+                {
+                    Success = false,
+                    Summary = "Resolution out of safe bounds.",
+                    Details = "Width and height must each be between 240 and 7680 pixels.",
+                    ExitCode = -1
+                };
+            }
+
+            var sizeArg = width + "x" + height;
+            var res = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "wm", "size", sizeArg },
+                TimeSpan.FromSeconds(10),
+                cancellationToken).ConfigureAwait(false);
+
+            var err = ((res.StandardError ?? string.Empty) + " " + (res.StandardOutput ?? string.Empty)).Trim();
+            var failed = !res.IsSuccess || err.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            return new AppOperationResult
+            {
+                Success = !failed,
+                Summary = !failed ? "Updated screen resolution to " + width + " x " + height + " px." : "Failed to update screen resolution.",
+                Details = !failed ? "Applied wm size " + sizeArg : (string.IsNullOrWhiteSpace(err) ? res.CombinedError : err),
+                ExitCode = res.ExitCode
+            };
+        }
+
+        public async Task<AppOperationResult> ResetDisplayResolutionAsync(
+            string deviceSerial,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(deviceSerial))
+                return new AppOperationResult { Success = false, Summary = "No active device selected.", ExitCode = -1 };
+
+            var res = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "wm", "size", "reset" },
+                TimeSpan.FromSeconds(10),
+                cancellationToken).ConfigureAwait(false);
+
+            return new AppOperationResult
+            {
+                Success = res.IsSuccess,
+                Summary = res.IsSuccess ? "Reset screen resolution to physical default." : "Failed to reset screen resolution.",
+                Details = res.IsSuccess ? "Applied wm size reset" : res.CombinedError,
+                ExitCode = res.ExitCode
+            };
+        }
+
+        public async Task<AppOperationResult> SetDisplayDensityAsync(
+            string deviceSerial,
+            int densityDpi,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(deviceSerial))
+                return new AppOperationResult { Success = false, Summary = "No active device selected.", ExitCode = -1 };
+
+            if (densityDpi < 72 || densityDpi > 960)
+            {
+                return new AppOperationResult
+                {
+                    Success = false,
+                    Summary = "Display density out of safe bounds.",
+                    Details = "Display density must be between 72 and 960 dpi.",
+                    ExitCode = -1
+                };
+            }
+
+            var res = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "wm", "density", densityDpi.ToString() },
+                TimeSpan.FromSeconds(10),
+                cancellationToken).ConfigureAwait(false);
+
+            var err = ((res.StandardError ?? string.Empty) + " " + (res.StandardOutput ?? string.Empty)).Trim();
+            var failed = !res.IsSuccess || err.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("Error", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            return new AppOperationResult
+            {
+                Success = !failed,
+                Summary = !failed ? "Updated display density to " + densityDpi + " dpi." : "Failed to update display density.",
+                Details = !failed ? "Applied wm density " + densityDpi : (string.IsNullOrWhiteSpace(err) ? res.CombinedError : err),
+                ExitCode = res.ExitCode
+            };
+        }
+
+        public async Task<AppOperationResult> ResetDisplayDensityAsync(
+            string deviceSerial,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(deviceSerial))
+                return new AppOperationResult { Success = false, Summary = "No active device selected.", ExitCode = -1 };
+
+            var res = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "wm", "density", "reset" },
+                TimeSpan.FromSeconds(10),
+                cancellationToken).ConfigureAwait(false);
+
+            return new AppOperationResult
+            {
+                Success = res.IsSuccess,
+                Summary = res.IsSuccess ? "Reset display density to physical default." : "Failed to reset display density.",
+                Details = res.IsSuccess ? "Applied wm density reset" : res.CombinedError,
+                ExitCode = res.ExitCode
+            };
+        }
+
+        public async Task<AppOperationResult> SetDeviceNameAsync(
+            string deviceSerial,
+            string deviceName,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(deviceSerial))
+                return new AppOperationResult { Success = false, Summary = "No active device selected.", ExitCode = -1 };
+
+            var cleaned = (deviceName ?? string.Empty).Trim();
+            if (string.IsNullOrWhiteSpace(cleaned) || cleaned.Length > 64)
+            {
+                return new AppOperationResult
+                {
+                    Success = false,
+                    Summary = "Invalid device name.",
+                    Details = "Device name must be between 1 and 64 characters.",
+                    ExitCode = -1
+                };
+            }
+
+            // Quote safely for Android shell settings put global device_name
+            var escaped = "'" + cleaned.Replace("'", "'\\''") + "'";
+            var res = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "settings put global device_name " + escaped },
+                TimeSpan.FromSeconds(10),
+                cancellationToken).ConfigureAwait(false);
+
+            var err = ((res.StandardError ?? string.Empty) + " " + (res.StandardOutput ?? string.Empty)).Trim();
+            var failed = !res.IsSuccess || err.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0 || err.IndexOf("SecurityException", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            return new AppOperationResult
+            {
+                Success = !failed,
+                Summary = !failed ? "Updated device name to '" + cleaned + "'." : "Failed to update device name.",
+                Details = !failed ? "Updated global setting device_name." : (string.IsNullOrWhiteSpace(err) ? res.CombinedError : err),
+                ExitCode = res.ExitCode
             };
         }
 

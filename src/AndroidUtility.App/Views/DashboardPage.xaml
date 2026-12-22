@@ -26,7 +26,7 @@
 
         <!-- Connected Device Dashboard -->
         <ScrollViewer Padding="24,20" Visibility="{Binding IsDeviceOnline, Converter={StaticResource BoolToVis}}">
-            <StackPanel MaxWidth="1120" Spacing="16">
+            <StackPanel HorizontalAlignment="Stretch" Spacing="16">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

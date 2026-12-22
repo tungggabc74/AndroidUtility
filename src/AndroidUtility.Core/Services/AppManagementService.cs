@@ -691,6 +691,193 @@ namespace AndroidUtility.Core.Services
             return opRes;
         }
 
+        public async Task<AppOperationResult> ForceUninstallForUserAsync(
+            string deviceSerial,
+            string packageName,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var result = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "pm", "uninstall", "--user", userId.ToString(), packageName },
+                TimeSpan.FromSeconds(45),
+                cancellationToken).ConfigureAwait(false);
+
+            var opRes = BuildOperationResult(
+                result,
+                "Uninstalled " + packageName + " for user " + userId + " (restorable via Backups & Restore).",
+                "Failed to uninstall " + packageName + " for user " + userId + ".");
+
+            if (opRes.Success && _cacheService != null)
+            {
+                _cacheService.InvalidatePackage(deviceSerial, userId, packageName);
+            }
+
+            return opRes;
+        }
+
+        public async Task<AppOperationResult> DisableApplicationAsync(
+            string deviceSerial,
+            string packageName,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var result = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "pm", "disable-user", "--user", userId.ToString(), packageName },
+                TimeSpan.FromSeconds(20),
+                cancellationToken).ConfigureAwait(false);
+
+            var combined = ((result.StandardOutput ?? string.Empty) + "\n" + (result.StandardError ?? string.Empty)).Trim();
+            var failed = !result.IsSuccess ||
+                         combined.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         combined.IndexOf("Failure", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            var opRes = new AppOperationResult
+            {
+                Success = !failed,
+                Summary = !failed ? "Disabled " + packageName + "." : "Failed to disable " + packageName + ".",
+                Details = !failed ? combined : PackageInfoParser.TranslateAdbError(combined, result.CombinedError),
+                ExitCode = result.ExitCode
+            };
+
+            if (opRes.Success && _cacheService != null)
+            {
+                _cacheService.InvalidatePackage(deviceSerial, userId, packageName);
+            }
+
+            return opRes;
+        }
+
+        public async Task<AppOperationResult> EnableApplicationAsync(
+            string deviceSerial,
+            string packageName,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            var result = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "pm", "enable", packageName },
+                TimeSpan.FromSeconds(20),
+                cancellationToken).ConfigureAwait(false);
+
+            var combined = ((result.StandardOutput ?? string.Empty) + "\n" + (result.StandardError ?? string.Empty)).Trim();
+            var failed = !result.IsSuccess ||
+                         combined.IndexOf("Exception", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         combined.IndexOf("Failure", StringComparison.OrdinalIgnoreCase) >= 0;
+
+            var opRes = new AppOperationResult
+            {
+                Success = !failed,
+                Summary = !failed ? "Enabled " + packageName + "." : "Failed to enable " + packageName + ".",
+                Details = !failed ? combined : PackageInfoParser.TranslateAdbError(combined, result.CombinedError),
+                ExitCode = result.ExitCode
+            };
+
+            if (opRes.Success && _cacheService != null)
+            {
+                _cacheService.InvalidatePackage(deviceSerial, 0, packageName);
+            }
+
+            return opRes;
+        }
+
+        public async Task<AppOperationResult> RestoreExistingPackageAsync(
+            string deviceSerial,
+            string packageName,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            // Android 8+ supports `cmd package install-existing --user <id> <pkg>`
+            var cmdRes = await _adbService.ExecuteDeviceCommandAsync(
+                deviceSerial,
+                new[] { "shell", "cmd", "package", "install-existing", "--user", userId.ToString(), packageName },
+                TimeSpan.FromSeconds(30),
+                cancellationToken).ConfigureAwait(false);
+
+            var cmdCombined = ((cmdRes.StandardOutput ?? string.Empty) + "\n" + (cmdRes.StandardError ?? string.Empty)).Trim();
+            var cmdOk = cmdRes.IsSuccess &&
+                        cmdCombined.IndexOf("installed for user", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                        cmdCombined.IndexOf("not found", StringComparison.OrdinalIgnoreCase) < 0 &&
+                        cmdCombined.IndexOf("Unknown command", StringComparison.OrdinalIgnoreCase) < 0;
+
+            if (!cmdOk)
+            {
+                // Fallback for older Android 7.x devices (`pm install-existing <pkg>`)
+                var pmRes = await _adbService.ExecuteDeviceCommandAsync(
+                    deviceSerial,
+                    new[] { "shell", "pm", "install-existing", packageName },
+                    TimeSpan.FromSeconds(30),
+                    cancellationToken).ConfigureAwait(false);
+
+                var pmCombined = ((pmRes.StandardOutput ?? string.Empty) + "\n" + (pmRes.StandardError ?? string.Empty)).Trim();
+                var pmOk = pmRes.IsSuccess &&
+                           pmCombined.IndexOf("installed", StringComparison.OrdinalIgnoreCase) >= 0 &&
+                           pmCombined.IndexOf("Failure", StringComparison.OrdinalIgnoreCase) < 0 &&
+                           pmCombined.IndexOf("not found", StringComparison.OrdinalIgnoreCase) < 0 &&
+                           pmCombined.IndexOf("Unknown command", StringComparison.OrdinalIgnoreCase) < 0;
+
+                if (!pmOk)
+                {
+                    return new AppOperationResult
+                    {
+                        Success = false,
+                        Summary = "Failed to restore " + packageName + ".",
+                        Details = string.IsNullOrWhiteSpace(cmdCombined) ? pmCombined : cmdCombined,
+                        ExitCode = pmRes.ExitCode != 0 ? pmRes.ExitCode : cmdRes.ExitCode
+                    };
+                }
+            }
+
+            if (_cacheService != null)
+            {
+                _cacheService.InvalidateDevice(deviceSerial, userId);
+            }
+
+            return new AppOperationResult
+            {
+                Success = true,
+                Summary = "Restored " + packageName + " for user " + userId + ".",
+                Details = "Re-attached existing system package via install-existing.",
+                ExitCode = 0
+            };
+        }
+
+        public async Task<IReadOnlyList<string>> GetUninstalledSystemPackagesAsync(
+            string deviceSerial,
+            int userId = 0,
+            CancellationToken cancellationToken = default(CancellationToken))
+        {
+            if (string.IsNullOrWhiteSpace(deviceSerial))
+            {
+                return Array.Empty<string>();
+            }
+
+            var userArgs = userId > 0 ? new[] { "--user", userId.ToString() } : Array.Empty<string>();
+            var allSysIncludingUninstalledArgs = new List<string> { "shell", "pm", "list", "packages", "-u", "-s" };
+            allSysIncludingUninstalledArgs.AddRange(userArgs);
+            var activeSysArgs = new List<string> { "shell", "pm", "list", "packages", "-s" };
+            activeSysArgs.AddRange(userArgs);
+
+            var allTask = _adbService.ExecuteDeviceCommandAsync(deviceSerial, allSysIncludingUninstalledArgs, TimeSpan.FromSeconds(20), cancellationToken);
+            var activeTask = _adbService.ExecuteDeviceCommandAsync(deviceSerial, activeSysArgs, TimeSpan.FromSeconds(20), cancellationToken);
+
+            await Task.WhenAll(allTask, activeTask).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!allTask.Result.IsSuccess || !activeTask.Result.IsSuccess)
+            {
+                return Array.Empty<string>();
+            }
+
+            var allSet = PackageInfoParser.ParsePackageNames(allTask.Result.StandardOutput);
+            var activeSet = PackageInfoParser.ParsePackageNames(activeTask.Result.StandardOutput);
+
+            return allSet
+                .Where(p => !activeSet.Contains(p))
+                .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
         public async Task<AppOperationResult> LaunchApplicationAsync(
             string deviceSerial,
             string packageName,

@@ -21,6 +21,10 @@ namespace AndroidUtility.Core.Interfaces
             string zipFilePath,
             CancellationToken cancellationToken = default(CancellationToken));
 
+        Task<ScrcpyInstallationStatus> ImportFromDirectoryOrExeAsync(
+            string executableOrDirectoryPath,
+            CancellationToken cancellationToken = default(CancellationToken));
+
         Task<ScrcpyInstallationStatus> SelectExistingInstallationAsync(
             string executableOrDirectoryPath,
             CancellationToken cancellationToken = default(CancellationToken));

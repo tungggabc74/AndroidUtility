@@ -73,6 +73,7 @@ namespace AndroidUtility.Core.Services
                 var summaryScript =
                     "echo __MFR__=$(getprop ro.product.manufacturer); " +
                     "echo __MOD__=$(getprop ro.product.model); " +
+                    "echo __SERNO__=$(getprop ro.serialno); " +
                     "echo __MKT__=$(getprop ro.oppo.market.name); " +
                     "echo __MKT2__=$(getprop ro.vendor.oplus.market.name); " +
                     "echo __MKT3__=$(getprop ro.product.marketname); " +
@@ -117,6 +118,14 @@ namespace AndroidUtility.Core.Services
                     {
                         var val = line.Substring("__MOD__=".Length).Trim();
                         if (!string.IsNullOrWhiteSpace(val)) rawModel = val;
+                    }
+                    else if (line.StartsWith("__SERNO__=", StringComparison.Ordinal))
+                    {
+                        var val = line.Substring("__SERNO__=".Length).Trim();
+                        if (!string.IsNullOrWhiteSpace(val) && !string.Equals(val, "unknown", StringComparison.OrdinalIgnoreCase))
+                        {
+                            device.HardwareSerial = val;
+                        }
                     }
                     else if (line.StartsWith("__MKT__=", StringComparison.Ordinal) ||
                              line.StartsWith("__MKT2__=", StringComparison.Ordinal) ||

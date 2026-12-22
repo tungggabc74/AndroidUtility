@@ -28,6 +28,7 @@ namespace AndroidUtility.App
             var bridgeService = new AndroidBridgeService(adbService);
             var cacheService = new AppMetadataCacheService(settingsService.CacheDirectory);
             var appManagementService = new AppManagementService(adbService, bridgeService, cacheService);
+            var appBackupService = new AppBackupService(adbService, appManagementService, settingsService.BackupsDirectory);
             var logcatService = new LogcatService(adbService);
             var scrcpyService = new ScrcpyService(processRunner, settingsService.ManagedToolsDirectory);
             var consoleService = new AdbConsoleService(adbService);
@@ -41,6 +42,7 @@ namespace AndroidUtility.App
                 connectionManager,
                 deviceInfoService,
                 appManagementService,
+                appBackupService,
                 bridgeService,
                 logcatService,
                 scrcpyService,
